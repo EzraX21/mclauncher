@@ -46,7 +46,7 @@
 
 ## 项目状态
 
-当前版本 **v3.19.0**：
+当前版本 **v3.20.0**：
 
 | 状态 | 功能 |
 | --- | --- |
@@ -66,7 +66,7 @@
 | 下载 → 整合包 | 导入 Modrinth `.mrpack` / CurseForge zip（自动装原版和加载器、复制 overrides）；也能把已装版本**导出**成 `.mrpack`（含模组/配置/资源包，可连存档） |
 | 下载 → 光影 / 材质包 | 搜索安装到 `shaderpacks/` / `resourcepacks/` |
 | 下载 → 数据包 | 搜索安装到指定存档的 `saves/<世界>/datapacks/`（先选版本和存档） |
-| 联机 | 服务器列表读写游戏自己的 `servers.dat`，显示延迟/在线人数/版本/MOTD，点「进服」直接连 |
+| 联机 | 服务器列表读写游戏自己的 `servers.dat`，显示延迟/在线人数/版本/MOTD，点「进服」直接连；没写端口时按 `_minecraft._tcp` 的 SRV 记录找真实端口 |
 | 百宝箱 | 关于（版本 / 平台 / 路径 / 许可证 / 检查更新）、环境诊断（Java、依赖、目录可写、下载源）、快捷打开配置/游戏/日志/导出目录 |
 | 皮肤 | 离线自定义皮肤 PNG，生成资源包替换默认 Steve/Alex 贴图 |
 | 崩溃分析 | 解析 crash-report / latest.log，给出 Java 版本、内存、缺前置、Mixin 冲突等建议 |
@@ -420,6 +420,7 @@ mclauncher/
 │   ├── modpacks.py       整合包导入
 │   ├── resources.py      光影 / 材质包
 │   ├── servers.py        服务器列表（servers.dat）+ Server List Ping
+│   ├── srv.py            DNS SRV 查询（`_minecraft._tcp`，纯标准库）
 │   ├── nbt.py            最小 NBT 编解码（servers.dat 用）
 │   ├── crash.py          崩溃日志分析
 │   ├── versions.py       inheritsFrom 合并 / 版本扫描
@@ -443,9 +444,10 @@ mclauncher/
 python -m unittest discover -s tests -v
 ```
 
-229 个测试，覆盖规则、下载计划、版本合并、版本改名/复制、启动参数、Java 探测与指定、环境诊断、版本比较与检查更新、模组、整合包导入导出、
+254 个测试，覆盖规则、下载计划、版本合并、版本改名/复制、启动参数、Java 探测与指定、环境诊断、版本比较与检查更新、模组、整合包导入导出、
 光影/材质包的游戏版本解析、数据包与存档路径、
-服务器列表与 NBT、Server List Ping（用本地假服务器）、删除、TUI（无需终端）和 GUI API；不需要网络。
+服务器列表与 NBT、Server List Ping（用本地假服务器）、DNS SRV 报文解析与回退（手工构造报文，不联网）、
+删除、TUI（无需终端）和 GUI API；不需要网络。
 
 前端另有一个 jsdom 冒烟测试，会真跑一遍构建后的界面：
 
@@ -465,14 +467,14 @@ CI 会在每个 PR 上跑这些（`.github/workflows/test.yml`）：Python 3.10/
 - AUR 注册暂停，暂时没有账号/包
 - 自定义皮肤用资源包实现，会替换所有默认 Steve/Alex 贴图，多人里其他默认皮肤玩家也会看到
 - 资源目前有光影、材质包、数据包；地图还没做
-- 联机页不做 SRV 解析（`_minecraft._tcp`），只靠 SRV 暴露端口的服务器会显示离线
+- 联机页只在用户没写端口时查 SRV（`_minecraft._tcp`）；自己填了端口就以填的为准，
+  查不到记录（或 DNS 不可用）时退回默认 25565
 - 快速进服用版本 JSON 里的 `--quickPlayMultiplayer`（1.20+），老版本退回 `--server/--port`；
   真机进服行为没在每种游戏版本上跑过
 - 重命名不能改「有子版本继承的父版本」的名字（会让 Fabric/Forge 版本失效），会明确拒绝
 - 检查更新只告诉你有没有新版本并给下载链接，**不会自动替换自己**（换二进制要处理权限和运行中的进程，那部分没做）
 - 导出的整合包把模组文件放进 `overrides/`（不联网匹配 Modrinth 版本），所以包是自包含的但体积偏大；
   加载器版本从版本目录名反推，认不出来时会在导出结果里给出警告
-- 服务器列表、自动更新、Java 管理 GUI 还没做
 
 ## 隐私
 
