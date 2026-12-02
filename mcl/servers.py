@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Iterable, Optional
 
-from . import nbt
+from . import nbt, srv
 from .config import Config
 
 DEFAULT_PORT = 25565
@@ -297,13 +297,23 @@ def _empty_status(error: str) -> dict:
 
 
 def status(host: str, port: int = DEFAULT_PORT, timeout: float = PING_TIMEOUT) -> dict:
-    """Server List Ping。失败只返回 online=False，不抛异常——列表里一格挂了不该拖垮整页。"""
+    """Server List Ping。失败只返回 online=False，不抛异常——列表里一格挂了不该拖垮整页。
+
+    没写端口时按 Minecraft 的规矩先查 `_minecraft._tcp` 的 SRV 记录：很多服务器不在
+    默认端口上，只靠这条记录暴露地址，跳过它就永远连不上。握手包里仍然写用户填的
+    地址（原版就是这么发的），只有 TCP 连接用解析出来的目标。
+    """
     host = (host or "").strip()
     if not host:
         return _empty_status("地址是空的")
+    connect_host, connect_port = host, port
+    if port == DEFAULT_PORT and not srv.is_ip(host):
+        resolved = srv.resolve(host, timeout=min(timeout, srv.DEFAULT_TIMEOUT))
+        if resolved:
+            connect_host, connect_port = resolved
     started = time.monotonic()
     try:
-        with socket.create_connection((host, port), timeout=timeout) as sock:
+        with socket.create_connection((connect_host, connect_port), timeout=timeout) as sock:
             sock.settimeout(timeout)
             sock.sendall(_handshake(host, port) + _status_request())
             stream = sock.makefile("rb")

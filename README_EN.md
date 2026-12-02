@@ -46,7 +46,7 @@
 
 ## Status
 
-Current version: **v3.19.0**
+Current version: **v3.20.0**
 
 | Status | Area |
 | --- | --- |
@@ -65,7 +65,7 @@ Current version: **v3.19.0**
 | Mods | Modrinth / CurseForge search and install with required dependencies; local mods enable/disable/delete |
 | Modpacks | Import Modrinth `.mrpack` / CurseForge zips (installs vanilla + loader, copies overrides); also **exports** an installed version to `.mrpack` (mods/config/resource packs, saves optional) |
 | Resources | Shaders and resource packs into `shaderpacks/` / `resourcepacks/` |
-| Multiplayer | Server list in the game's own `servers.dat` with latency / players / version / MOTD, one-click join |
+| Multiplayer | Server list in the game's own `servers.dat` with latency / players / version / MOTD, one-click join; when no port is typed, the real one comes from the `_minecraft._tcp` SRV record |
 | Toolbox | About (version / platform / paths / license / update check), environment check (Java, deps, writable dirs, download source), shortcuts to the config / game / log / export folders |
 | Crash analysis | Reads crash reports / latest.log and explains Java, memory, missing deps, Mixin conflicts, etc. |
 | Accounts | Offline + Microsoft device-code login, local token cache with refresh |
@@ -446,6 +446,7 @@ mclauncher/
 │   ├── modpacks.py       modpack import
 │   ├── resources.py      shaders / resource packs
 │   ├── servers.py        server list (servers.dat) + Server List Ping
+│   ├── srv.py            DNS SRV lookup (`_minecraft._tcp`, stdlib only)
 │   ├── nbt.py            minimal NBT codec (servers.dat)
 │   ├── crash.py          crash log analysis
 │   ├── versions.py       inheritsFrom merging / version scan
@@ -458,7 +459,7 @@ mclauncher/
 │   └── ...
 ├── gui/                  TypeScript frontend (esbuild)
 ├── docs/                 README screenshots
-├── tests/                229 tests
+├── tests/                254 tests
 ├── .github/workflows/    release（打 tag 发版）+ test（每个 PR）
 ├── packaging/            deb/rpm/Arch, Windows, macOS, AUR, release helper
 └── pyproject.toml
@@ -470,9 +471,9 @@ mclauncher/
 python -m unittest discover -s tests -v
 ```
 
-229 tests covering rules, download plans, version merging, version rename/copy, launch arguments, Java, mods,
+254 tests covering rules, download plans, version merging, version rename/copy, launch arguments, Java, mods,
 modpack import and export, shader/resource-pack version resolution,
-server lists and NBT, Server List Ping against a local fake server,
+server lists and NBT, Server List Ping against a local fake server, DNS SRV packet parsing and fallbacks,
 modpacks, resources, crash analysis, Microsoft auth, TUI and GUI API; no network needed.
 
 ## Known limitations
@@ -483,14 +484,14 @@ modpacks, resources, crash analysis, Microsoft auth, TUI and GUI API; no network
 - macOS only has a manual build script; releases do not ship a dmg, and the GUI falls back to a browser
 - AUR has not been submitted yet
 - Resources cover shaders/resource packs only; maps and datapacks are not implemented
-- No SRV lookup (`_minecraft._tcp`): servers that only publish their port via SRV show as offline
+- SRV (`_minecraft._tcp`) is only consulted when no port was typed; an explicit port wins, and a
+  missing record (or unreachable DNS) falls back to 25565
 - Quick join uses `--quickPlayMultiplayer` from the version JSON (1.20+) and falls back to
   `--server/--port`; the in-game result was not tested on every game version
 - Renaming is refused for a base version that other versions inherit from (it would break them)
 - The update check only tells you a newer release exists and links to it; it never replaces its own binary
 - Exported packs embed mod files in `overrides/` (no Modrinth matching), so they are self-contained but larger;
   the loader version is derived from the version id and a warning is shown when that fails
-- Auto-update and a Java management UI are not implemented
 
 ## Privacy
 
