@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
-from dataclasses import dataclass, asdict, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Optional
 
@@ -63,7 +63,7 @@ class Config:
 
     # ------------------------------------------------------------ 读写
     @classmethod
-    def load(cls, path: Optional[Path] = None) -> "Config":
+    def load(cls, path: Optional[Path] = None) -> Config:
         target = path or config_path()
         if path is None:
             _migrate(target)

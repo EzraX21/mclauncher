@@ -30,8 +30,14 @@ def human_time(seconds: float) -> str:
 class ProgressReporter:
     """一个下载阶段的进度。文件数、字节数、速度、ETA 都算给你看。"""
 
-    def __init__(self, label: str, total_files: int, total_bytes: int,
-                 width: int = 22, stream: TextIO | None = None):
+    def __init__(
+        self,
+        label: str,
+        total_files: int,
+        total_bytes: int,
+        width: int = 22,
+        stream: TextIO | None = None,
+    ):
         self.label = label
         self.total_files = max(total_files, 0)
         self.total_bytes = max(total_bytes, 0)
@@ -79,9 +85,11 @@ class ProgressReporter:
         amount = human_size(self.done_bytes)
         if self.total_bytes:
             amount += f"/{human_size(self.total_bytes)}"
-        text = (f"  {self.label}  {bar} {ratio * 100:3.0f}%  "
-                f"{self.done_files}/{self.total_files}  "
-                f"{amount}  {human_size(speed)}/s")
+        text = (
+            f"  {self.label}  {bar} {ratio * 100:3.0f}%  "
+            f"{self.done_files}/{self.total_files}  "
+            f"{amount}  {human_size(speed)}/s"
+        )
         if not final and speed > 0 and self.total_bytes > self.done_bytes and ratio >= 0.03:
             text += f"  剩余 {human_time((self.total_bytes - self.done_bytes) / speed)}"
         return text

@@ -132,7 +132,7 @@ class _Reader:
     def take(self, count: int) -> bytes:
         if self.pos + count > len(self.data):
             raise NbtError("NBT 数据提前结束")
-        chunk = self.data[self.pos:self.pos + count]
+        chunk = self.data[self.pos : self.pos + count]
         self.pos += count
         return chunk
 
@@ -223,7 +223,13 @@ class _Writer:
         elif tag == TAG_STRING:
             self.string(str(value))
         elif tag == TAG_LIST:
-            element = value.element_tag() if isinstance(value, NbtList) else _tag_of(value[0]) if value else TAG_END
+            element = (
+                value.element_tag()
+                if isinstance(value, NbtList)
+                else _tag_of(value[0])
+                if value
+                else TAG_END
+            )
             self.byte(element)
             self.chunks.append(struct.pack(">i", len(value)))
             for item in value:

@@ -26,8 +26,11 @@ class ResourceTests(unittest.TestCase):
             self.assertFalse(resources.remove("shader", cfg, "1.20.1", "../x"))
 
     def test_search_facets(self):
-        hits = {"hits": [{"slug": "demo", "title": "Demo", "description": "d",
-                          "downloads": 1, "author": "a"}]}
+        hits = {
+            "hits": [
+                {"slug": "demo", "title": "Demo", "description": "d", "downloads": 1, "author": "a"}
+            ]
+        }
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Config(game_dir=str(Path(tmp) / "game"))
             with mock.patch("mcl.resources._get", return_value=hits) as get:
@@ -44,8 +47,10 @@ class ResourceTests(unittest.TestCase):
             root = Path(tmp) / "game"
             for version_id, payload in (
                 ("1.21.4", {"id": "1.21.4", "type": "release"}),
-                ("fabric-loader-0.16.9-1.21.4", {"id": "fabric-loader-0.16.9-1.21.4",
-                                                 "inheritsFrom": "1.21.4"}),
+                (
+                    "fabric-loader-0.16.9-1.21.4",
+                    {"id": "fabric-loader-0.16.9-1.21.4", "inheritsFrom": "1.21.4"},
+                ),
             ):
                 directory = root / "versions" / version_id
                 directory.mkdir(parents=True)
@@ -62,20 +67,28 @@ class ResourceTests(unittest.TestCase):
             root = Path(tmp) / "game"
             for version_id, payload in (
                 ("1.21.4", {"id": "1.21.4", "type": "release"}),
-                ("fabric-loader-0.16.9-1.21.4", {"id": "fabric-loader-0.16.9-1.21.4",
-                                                 "inheritsFrom": "1.21.4"}),
+                (
+                    "fabric-loader-0.16.9-1.21.4",
+                    {"id": "fabric-loader-0.16.9-1.21.4", "inheritsFrom": "1.21.4"},
+                ),
             ):
                 directory = root / "versions" / version_id
                 directory.mkdir(parents=True)
                 (directory / f"{version_id}.json").write_text(json.dumps(payload), encoding="utf-8")
             cfg = Config(game_dir=str(root), isolate_versions=True)
-            with mock.patch("mcl.resources.latest", return_value={"id": "v1"}) as latest_mock, \
-                    mock.patch("mcl.resources.modrinth.download_version",
-                               return_value=Path("/tmp/pack.zip")) as download_mock:
+            with (
+                mock.patch("mcl.resources.latest", return_value={"id": "v1"}) as latest_mock,
+                mock.patch(
+                    "mcl.resources.modrinth.download_version", return_value=Path("/tmp/pack.zip")
+                ) as download_mock,
+            ):
                 resources.install("shader", cfg, "fabric-loader-0.16.9-1.21.4", "complementary")
             self.assertEqual(latest_mock.call_args.args[2], "1.21.4")
             target = download_mock.call_args.args[1]
-            self.assertEqual(target, (root / "versions" / "fabric-loader-0.16.9-1.21.4" / "shaderpacks").resolve())
+            self.assertEqual(
+                target,
+                (root / "versions" / "fabric-loader-0.16.9-1.21.4" / "shaderpacks").resolve(),
+            )
 
     def test_bad_kind(self):
         with self.assertRaises(resources.ResourceError):
@@ -96,7 +109,9 @@ class ResourceTests(unittest.TestCase):
             path = resources.directory("datapack", cfg, "1.21.4", "新世界")
             # 产品返回的是解析过符号链接的路径（Config.root() 会 resolve）；
             # Windows 上临时目录是 8.3 短名，直接比字符串会不等
-            self.assertEqual(path, (root / "versions" / "1.21.4" / "saves" / "新世界" / "datapacks").resolve())
+            self.assertEqual(
+                path, (root / "versions" / "1.21.4" / "saves" / "新世界" / "datapacks").resolve()
+            )
 
     def test_worlds_listing(self):
         with tempfile.TemporaryDirectory() as tmp:

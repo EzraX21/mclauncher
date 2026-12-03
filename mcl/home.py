@@ -12,7 +12,9 @@ from . import install_cmd, launch_cmd, loaders, mods_cmd, prompts, settings_cmd
 from .config import Config
 from .java import find_all, probe
 from .ui import UI
-from .versions import VersionError, remove as remove_version, resolve, scan
+from .versions import VersionError, resolve, scan
+from .versions import remove as remove_version
+
 
 def _menu():
     """questionary 是可选依赖，菜单在真正用到时才构造。"""
@@ -41,17 +43,28 @@ def _open_path(path) -> None:
 
 def _install(ui: UI, cfg: Config) -> None:
     args = SimpleNamespace(
-        target=None, directory=None, jobs=None, retries=3, assets=None,
-        force=False, dry_run=False, yes=False, list=False,
+        target=None,
+        directory=None,
+        jobs=None,
+        retries=3,
+        assets=None,
+        force=False,
+        dry_run=False,
+        yes=False,
+        list=False,
     )
-    if install_cmd.run(args, ui, cfg) == 0 and cfg.last_version:
-        if prompts.confirm(ui, f"现在启动 {cfg.last_version}？", default=False):
-            _launch(ui, cfg, cfg.last_version)
+    if (
+        install_cmd.run(args, ui, cfg) == 0
+        and cfg.last_version
+        and prompts.confirm(ui, f"现在启动 {cfg.last_version}？", default=False)
+    ):
+        _launch(ui, cfg, cfg.last_version)
 
 
 def _launch(ui: UI, cfg: Config, version_id: str | None = None) -> None:
-    args = SimpleNamespace(version=version_id, java=None, username=None, memory=None,
-                           dry_run=False, yes=False)
+    args = SimpleNamespace(
+        version=version_id, java=None, username=None, memory=None, dry_run=False, yes=False
+    )
     launch_cmd.run_launch(args, ui, cfg)
 
 
@@ -62,14 +75,18 @@ def _versions(ui: UI, cfg: Config) -> None:
         return
     version_id = prompts.choose_installed(ui, installed, "选择版本")
     while True:
-        action = prompts.select(ui, f"{version_id} 要做什么？", [
-            prompts.Choice(title="启动", value="launch"),
-            prompts.Choice(title="安装 Fabric 加载器", value="fabric"),
-            prompts.Choice(title="安装 Quilt 加载器", value="quilt"),
-            prompts.Choice(title="打开版本目录", value="open"),
-            prompts.Choice(title="删除", value="delete"),
-            prompts.Choice(title="返回", value="back"),
-        ])
+        action = prompts.select(
+            ui,
+            f"{version_id} 要做什么？",
+            [
+                prompts.Choice(title="启动", value="launch"),
+                prompts.Choice(title="安装 Fabric 加载器", value="fabric"),
+                prompts.Choice(title="安装 Quilt 加载器", value="quilt"),
+                prompts.Choice(title="打开版本目录", value="open"),
+                prompts.Choice(title="删除", value="delete"),
+                prompts.Choice(title="返回", value="back"),
+            ],
+        )
         if action == "back":
             return
         if action == "launch":
@@ -79,8 +96,9 @@ def _versions(ui: UI, cfg: Config) -> None:
             resolved = resolve(cfg.root(), version_id)
             game = resolved.chain[0]
             new_id = prompts.spinner(
-                ui, f"安装 {action} 到 {game}",
-                lambda: loaders.install(action, game, cfg.root()),
+                ui,
+                f"安装 {action} 到 {game}",
+                lambda action=action, game=game: loaders.install(action, game, cfg.root()),
             )
             ui.ok(f"已创建版本 {new_id}")
             version_id = new_id
@@ -89,8 +107,11 @@ def _versions(ui: UI, cfg: Config) -> None:
             _open_path(cfg.version_dir(version_id))
             continue
         if action == "delete":
-            detail = ("该版本目录里的存档、模组和配置会一起删除"
-                      if cfg.isolate_versions else "公共存档和模组不会动")
+            detail = (
+                "该版本目录里的存档、模组和配置会一起删除"
+                if cfg.isolate_versions
+                else "公共存档和模组不会动"
+            )
             if prompts.confirm(ui, f"确定删除 {version_id}？{detail}。", default=False):
                 try:
                     remove_version(cfg.root(), version_id)
@@ -111,17 +132,22 @@ def _mods(ui: UI, cfg: Config) -> None:
         return
     version_id = prompts.choose_installed(ui, installed, "给哪个版本管理模组？")
     while True:
-        action = prompts.select(ui, f"{version_id} 的模组", [
-            prompts.Choice(title="查看已装模组", value="list"),
-            prompts.Choice(title="搜索并安装（Modrinth）", value="search"),
-            prompts.Choice(title="启用 / 禁用", value="toggle"),
-            prompts.Choice(title="删除", value="remove"),
-            prompts.Choice(title="返回", value="back"),
-        ])
+        action = prompts.select(
+            ui,
+            f"{version_id} 的模组",
+            [
+                prompts.Choice(title="查看已装模组", value="list"),
+                prompts.Choice(title="搜索并安装（Modrinth）", value="search"),
+                prompts.Choice(title="启用 / 禁用", value="toggle"),
+                prompts.Choice(title="删除", value="remove"),
+                prompts.Choice(title="返回", value="back"),
+            ],
+        )
         if action == "back":
             return
-        base = SimpleNamespace(action=action, version=version_id, query=None,
-                               project=None, loader=None, yes=False)
+        base = SimpleNamespace(
+            action=action, version=version_id, query=None, project=None, loader=None, yes=False
+        )
         if action == "search":
             base.query = prompts.text(ui, "搜索关键词", default="")
             if not base.query.strip():
@@ -135,16 +161,20 @@ def _mods(ui: UI, cfg: Config) -> None:
 
 def _settings(ui: UI, cfg: Config) -> None:
     while True:
-        action = prompts.select(ui, "设置", [
-            prompts.Choice(title="查看当前配置", value="show"),
-            prompts.Choice(title="修改游戏目录", value="game_dir"),
-            prompts.Choice(title="修改 Java 路径", value="java"),
-            prompts.Choice(title="修改内存", value="memory"),
-            prompts.Choice(title="修改用户名", value="username"),
-            prompts.Choice(title="切换版本隔离", value="isolate"),
-            prompts.Choice(title="切换下载源", value="source"),
-            prompts.Choice(title="返回", value="back"),
-        ])
+        action = prompts.select(
+            ui,
+            "设置",
+            [
+                prompts.Choice(title="查看当前配置", value="show"),
+                prompts.Choice(title="修改游戏目录", value="game_dir"),
+                prompts.Choice(title="修改 Java 路径", value="java"),
+                prompts.Choice(title="修改内存", value="memory"),
+                prompts.Choice(title="修改用户名", value="username"),
+                prompts.Choice(title="切换版本隔离", value="isolate"),
+                prompts.Choice(title="切换下载源", value="source"),
+                prompts.Choice(title="返回", value="back"),
+            ],
+        )
         if action == "back":
             return
         if action == "show":
@@ -168,24 +198,35 @@ def _settings(ui: UI, cfg: Config) -> None:
             else:
                 cfg.java_path = None
         elif action == "memory":
-            raw = prompts.text(ui, "内存（MB）", default=str(cfg.memory_mb),
-                               validate=lambda value: value.isdigit() and 512 <= int(value) <= 65536
-                               or "请输入 512-65536 的整数")
+            raw = prompts.text(
+                ui,
+                "内存（MB）",
+                default=str(cfg.memory_mb),
+                validate=lambda value: (
+                    value.isdigit() and 512 <= int(value) <= 65536 or "请输入 512-65536 的整数"
+                ),
+            )
             cfg.memory_mb = int(raw)
         elif action == "username":
             cfg.username = prompts.text(ui, "离线用户名", default=cfg.username)
         elif action == "source":
-            cfg.download_source = prompts.select(ui, "下载源", [
-                prompts.Choice(title="BMCLAPI 镜像优先（国内快，PCL 同款）", value="auto"),
-                prompts.Choice(title="仅官方源（慢但最正统）", value="official"),
-                prompts.Choice(title="自定义镜像（BMCLAPI 兼容）", value="custom"),
-            ])
+            cfg.download_source = prompts.select(
+                ui,
+                "下载源",
+                [
+                    prompts.Choice(title="BMCLAPI 镜像优先（国内快，PCL 同款）", value="auto"),
+                    prompts.Choice(title="仅官方源（慢但最正统）", value="official"),
+                    prompts.Choice(title="自定义镜像（BMCLAPI 兼容）", value="custom"),
+                ],
+            )
             if cfg.download_source == "custom":
                 cfg.mirror_url = prompts.text(
-                    ui, "镜像 base URL", default=cfg.mirror_url or "https://").rstrip("/")
+                    ui, "镜像 base URL", default=cfg.mirror_url or "https://"
+                ).rstrip("/")
         elif action == "isolate":
             cfg.isolate_versions = prompts.confirm(
-                ui, "每个版本独立存档/模组目录？", default=cfg.isolate_versions)
+                ui, "每个版本独立存档/模组目录？", default=cfg.isolate_versions
+            )
         cfg.save()
         ui.ok("已保存")
 

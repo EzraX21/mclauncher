@@ -46,6 +46,7 @@ def is_ip(host: str) -> bool:
 
 # ---------------------------------------------------------------- 报文编解码
 
+
 def _encode_name(name: str) -> bytes:
     out = bytearray()
     for label in name.rstrip(".").split("."):
@@ -130,7 +131,7 @@ def parse_response(data: bytes, ident: int) -> list[tuple[int, int, str, int]]:
         _, offset = _read_name(data, offset)
         if offset + 10 > len(data):
             raise SrvError("记录头越界")
-        rtype, _rclass, _ttl, rdlength = struct.unpack(">HHIH", data[offset:offset + 10])
+        rtype, _rclass, _ttl, rdlength = struct.unpack(">HHIH", data[offset : offset + 10])
         offset += 10
         rdata = offset
         offset += rdlength
@@ -138,7 +139,7 @@ def parse_response(data: bytes, ident: int) -> list[tuple[int, int, str, int]]:
             raise SrvError("记录内容越界")
         if rtype != SRV_TYPE or rdlength < 7:
             continue
-        priority, weight, port = struct.unpack(">HHH", data[rdata:rdata + 6])
+        priority, weight, port = struct.unpack(">HHH", data[rdata : rdata + 6])
         target, _ = _read_name(data, rdata + 6)
         records.append((priority, weight, target, port))
     return records
@@ -149,11 +150,14 @@ def pick(records: list[tuple[int, int, str, int]]) -> Optional[tuple[str, int]]:
     usable = [item for item in records if item[2] and item[3]]
     if not usable:
         return None
-    priority, _weight, target, port = sorted(usable, key=lambda item: (item[0], -item[1], item[2]))[0]
+    priority, _weight, target, port = sorted(usable, key=lambda item: (item[0], -item[1], item[2]))[
+        0
+    ]
     return target.rstrip("."), port
 
 
 # ---------------------------------------------------------------- 查询
+
 
 def _split_nameservers(text: str) -> list[str]:
     """`NameServer` 这类值可能是逗号或空格分隔的一串地址。"""
@@ -169,7 +173,7 @@ def _split_nameservers(text: str) -> list[str]:
 
 def _posix_nameservers() -> list[str]:
     try:
-        with open("/etc/resolv.conf", "r", encoding="utf-8", errors="replace") as stream:
+        with open("/etc/resolv.conf", encoding="utf-8", errors="replace") as stream:
             lines = stream.readlines()
     except OSError:
         return []

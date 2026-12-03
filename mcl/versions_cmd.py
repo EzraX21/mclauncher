@@ -6,7 +6,8 @@ from . import prompts
 from .config import Config
 from .mods import list_mods
 from .ui import UI
-from .versions import VersionError, remove as remove_version, scan
+from .versions import VersionError, scan
+from .versions import remove as remove_version
 
 
 def remove(args, ui: UI, cfg: Config) -> int:
@@ -23,10 +24,11 @@ def remove(args, ui: UI, cfg: Config) -> int:
         detail = "该版本目录里的存档、模组和配置会一起删除"
     else:
         detail = "只删除版本文件，公共存档和模组不会动"
-    if not getattr(args, "yes", False):
-        if not prompts.confirm(ui, f"删除版本 {version_id}？{detail}。", default=False):
-            ui.note("已取消")
-            return 0
+    if not getattr(args, "yes", False) and not prompts.confirm(
+        ui, f"删除版本 {version_id}？{detail}。", default=False
+    ):
+        ui.note("已取消")
+        return 0
 
     try:
         remove_version(cfg.root(), version_id)
@@ -52,7 +54,9 @@ def run(args, ui: UI, cfg: Config) -> int:
 
     for version in versions:
         jar = "✓" if version.has_jar else "—"
-        mods = len(list_mods(cfg.mods_path(version.id))) if cfg.mods_path(version.id).exists() else 0
+        mods = (
+            len(list_mods(cfg.mods_path(version.id))) if cfg.mods_path(version.id).exists() else 0
+        )
         ui.info(
             f"{version.id:<36}"
             f"{version.loader:<10}"

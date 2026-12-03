@@ -88,7 +88,9 @@ class AddressTests(unittest.TestCase):
         self.assertEqual(servers.split_address("mc.hypixel.net"), ("mc.hypixel.net", 25565))
 
     def test_split_explicit_port(self):
-        self.assertEqual(servers.split_address("play.example.com:25566"), ("play.example.com", 25566))
+        self.assertEqual(
+            servers.split_address("play.example.com:25566"), ("play.example.com", 25566)
+        )
 
     def test_split_ipv6_with_port(self):
         self.assertEqual(servers.split_address("[::1]:25570"), ("::1", 25570))
@@ -114,13 +116,16 @@ class PathTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             cfg = Config(game_dir=directory, isolate_versions=True)
             path = servers.servers_path(cfg, "1.20.1")
-            self.assertEqual(path, (Path(directory) / "versions" / "1.20.1" / "servers.dat").resolve())
+            self.assertEqual(
+                path, (Path(directory) / "versions" / "1.20.1" / "servers.dat").resolve()
+            )
 
     def test_shared_list_in_game_root(self):
         with tempfile.TemporaryDirectory() as directory:
             cfg = Config(game_dir=directory, isolate_versions=False)
-            self.assertEqual(servers.servers_path(cfg, "1.20.1"),
-                             (Path(directory) / "servers.dat").resolve())
+            self.assertEqual(
+                servers.servers_path(cfg, "1.20.1"), (Path(directory) / "servers.dat").resolve()
+            )
 
 
 class ListTests(unittest.TestCase):
@@ -149,7 +154,9 @@ class ListTests(unittest.TestCase):
         data = servers.listing(self.cfg, "1.20.1")
         self.assertEqual(len(data["servers"]), 1)
         item = data["servers"][0]
-        self.assertEqual((item["name"], item["host"], item["port"]), ("Hypixel", "mc.hypixel.net", 25566))
+        self.assertEqual(
+            (item["name"], item["host"], item["port"]), ("Hypixel", "mc.hypixel.net", 25566)
+        )
 
     def test_update_keeps_unknown_fields(self):
         """图标之类我们不认识的字段不能被改写冲掉。"""
@@ -203,11 +210,17 @@ class PingTests(unittest.TestCase):
         self.assertEqual(packet, b"\x10\x00\xff\x05\x09localhost\x63\xdd\x01")
 
     def test_status_reads_players_and_motd(self):
-        fake = FakeServer({
-            "version": {"name": "1.20.1", "protocol": 763},
-            "players": {"online": 5, "max": 20},
-            "description": {"text": "§a欢迎", "extra": [{"text": " 来玩"}], "translate": "ignored"},
-        })
+        fake = FakeServer(
+            {
+                "version": {"name": "1.20.1", "protocol": 763},
+                "players": {"online": 5, "max": 20},
+                "description": {
+                    "text": "§a欢迎",
+                    "extra": [{"text": " 来玩"}],
+                    "translate": "ignored",
+                },
+            }
+        )
         fake.start()
         try:
             result = servers.status("127.0.0.1", fake.port, timeout=3)
@@ -260,7 +273,8 @@ class FlattenTests(unittest.TestCase):
     def test_nested_extra(self):
         self.assertEqual(
             servers.flatten_chat({"text": "x", "extra": [{"text": "y", "extra": [{"text": "z"}]}]}),
-            "xyz")
+            "xyz",
+        )
 
     def test_unknown_shape_is_empty(self):
         self.assertEqual(servers.flatten_chat(None), "")

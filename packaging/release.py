@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,22 +30,32 @@ def set_version(version: str) -> None:
     pep = pep440(version)
 
     path = ROOT / "mcl" / "__init__.py"
-    path.write_text(re.sub(r'__version__ = "[^"]+"', f'__version__ = "{pep}"', path.read_text()),
-                    encoding="utf-8")
+    path.write_text(
+        re.sub(r'__version__ = "[^"]+"', f'__version__ = "{pep}"', path.read_text()),
+        encoding="utf-8",
+    )
     path = ROOT / "pyproject.toml"
-    path.write_text(re.sub(r'^version = "[^"]+"', f'version = "{pep}"', path.read_text(),
-                           flags=re.MULTILINE), encoding="utf-8")
+    path.write_text(
+        re.sub(r'^version = "[^"]+"', f'version = "{pep}"', path.read_text(), flags=re.MULTILINE),
+        encoding="utf-8",
+    )
     path = ROOT / "gui" / "package.json"
-    path.write_text(re.sub(r'"version": "[^"]+"', f'"version": "{pep}"', path.read_text(),
-                           count=1), encoding="utf-8")
+    path.write_text(
+        re.sub(r'"version": "[^"]+"', f'"version": "{pep}"', path.read_text(), count=1),
+        encoding="utf-8",
+    )
     path = ROOT / "README.md"
-    text = re.sub(r"v\d+\.\d+\.\d+(?:-[a-z]+\.\d+)? · Minecraft 启动器",
-                  f"v{tag_style} · Minecraft 启动器", path.read_text())
+    text = re.sub(
+        r"v\d+\.\d+\.\d+(?:-[a-z]+\.\d+)? · Minecraft 启动器",
+        f"v{tag_style} · Minecraft 启动器",
+        path.read_text(),
+    )
     text = re.sub(r"当前版本 \*\*v[^*]+\*\*", f"当前版本 **v{tag_style}**", text)
     path.write_text(text, encoding="utf-8")
     path = ROOT / "README_EN.md"
-    text = re.sub(r"Current version: \*\*v[^*]+\*\*",
-                  f"Current version: **v{tag_style}**", path.read_text())
+    text = re.sub(
+        r"Current version: \*\*v[^*]+\*\*", f"Current version: **v{tag_style}**", path.read_text()
+    )
     path.write_text(text, encoding="utf-8")
 
 
@@ -78,13 +87,14 @@ def main() -> int:
         print(f"  git push origin main && git push origin v{version}")
         return 0
 
-    if not args.yes:
-        if input("提交并打 tag？[y/N] ").strip().lower() not in ("y", "yes"):
-            print("已取消（版本文件已改，未提交）")
-            return 1
+    if not args.yes and input("提交并打 tag？[y/N] ").strip().lower() not in ("y", "yes"):
+        print("已取消（版本文件已改，未提交）")
+        return 1
     subprocess.run(["git", "add", "-A"], cwd=ROOT, check=True)
     subprocess.run(["git", "commit", "-m", f"release: MCL {version}"], cwd=ROOT, check=True)
-    subprocess.run(["git", "tag", "-a", f"v{version}", "-m", f"MCL {version}"], cwd=ROOT, check=True)
+    subprocess.run(
+        ["git", "tag", "-a", f"v{version}", "-m", f"MCL {version}"], cwd=ROOT, check=True
+    )
     print(f"\n已提交并打 tag v{version}，推送：")
     print("  git push origin main && git push origin v" + version)
     return 0

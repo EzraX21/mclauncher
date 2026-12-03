@@ -47,8 +47,11 @@ def fake_payload(tag="v9.9.9", prerelease=False):
         "published_at": "2026-11-17T10:00:00Z",
         "prerelease": prerelease,
         "assets": [
-            {"name": "mcl-9.9.9-windows-x64-setup.exe", "size": 50039466,
-             "browser_download_url": "https://example/setup.exe"},
+            {
+                "name": "mcl-9.9.9-windows-x64-setup.exe",
+                "size": 50039466,
+                "browser_download_url": "https://example/setup.exe",
+            },
             {"name": "SHA256SUMS.txt", "size": 771, "browser_download_url": "https://example/sums"},
         ],
     }
@@ -74,8 +77,9 @@ class CheckTests(unittest.TestCase):
         self.assertTrue(data["update_available"])
         self.assertEqual(data["current"], "3.14.0")
         self.assertEqual(data["latest"], "v3.15.0")
-        self.assertEqual([asset["name"] for asset in data["assets"]][0],
-                         "mcl-9.9.9-windows-x64-setup.exe")
+        self.assertEqual(
+            [asset["name"] for asset in data["assets"]][0], "mcl-9.9.9-windows-x64-setup.exe"
+        )
         self.assertIn("/releases/tag/v3.15.0", data["page"])
 
     def test_up_to_date(self):

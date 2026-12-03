@@ -17,11 +17,14 @@ def run_login(args, ui: UI, cfg: Config) -> int:
 
     def on_code(device: dict) -> None:
         shown["done"] = True
-        ui.box("微软登录", [
-            ("打开", device.get("verification_uri", "https://microsoft.com/devicelogin")),
-            ("输入代码", device.get("user_code", "")),
-            ("说明", "浏览器里登录拥有 Minecraft 的微软账号"),
-        ])
+        ui.box(
+            "微软登录",
+            [
+                ("打开", device.get("verification_uri", "https://microsoft.com/devicelogin")),
+                ("输入代码", device.get("user_code", "")),
+                ("说明", "浏览器里登录拥有 Minecraft 的微软账号"),
+            ],
+        )
 
     ui.note("正在向微软申请设备代码 …")
     try:
@@ -36,11 +39,14 @@ def run_login(args, ui: UI, cfg: Config) -> int:
     cfg.ms_client_id = client_id
     cfg.save()
     ui.blank()
-    ui.box("登录成功", [
-        ("账号", account.name),
-        ("UUID", account.uuid),
-        ("有效期", f"{account.expires_in // 3600} 小时"),
-    ])
+    ui.box(
+        "登录成功",
+        [
+            ("账号", account.name),
+            ("UUID", account.uuid),
+            ("有效期", f"{account.expires_in // 3600} 小时"),
+        ],
+    )
     return 0
 
 
@@ -63,10 +69,13 @@ def run_account(args, ui: UI, cfg: Config) -> int:
         ui.note("未登录（离线模式）")
         ui.note("登录：mcl login")
         return 1
-    ui.box("当前账号", [
-        ("账号", account.name),
-        ("UUID", account.uuid),
-        ("剩余", f"{account.expires_in // 60} 分钟"),
-        ("Client ID", account.client_id or cfg.ms_client_id or "—"),
-    ])
+    ui.box(
+        "当前账号",
+        [
+            ("账号", account.name),
+            ("UUID", account.uuid),
+            ("剩余", f"{account.expires_in // 60} 分钟"),
+            ("Client ID", account.client_id or cfg.ms_client_id or "—"),
+        ],
+    )
     return 0

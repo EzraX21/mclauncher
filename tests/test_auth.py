@@ -19,9 +19,13 @@ class AuthTests(unittest.TestCase):
         xbl = {"Token": "xbl-token", "DisplayClaims": {"xui": [{"uhs": "uhs-1"}]}}
         xsts = {"Token": "xsts-token", "DisplayClaims": {"xui": [{"uhs": "uhs-1"}]}}
         mc = {"access_token": "mc-token", "expires_in": 86400}
-        with mock.patch("mcl.auth._post_json", side_effect=[xbl, xsts, mc]), \
-                mock.patch("mcl.auth._profile",
-                           return_value={"id": "069a79f444e94726a5befca90e38aaf5", "name": "Notch"}):
+        with (
+            mock.patch("mcl.auth._post_json", side_effect=[xbl, xsts, mc]),
+            mock.patch(
+                "mcl.auth._profile",
+                return_value={"id": "069a79f444e94726a5befca90e38aaf5", "name": "Notch"},
+            ),
+        ):
             account = auth._chain("ms-access", "refresh-token", "client-id")
         self.assertEqual(account.name, "Notch")
         self.assertEqual(account.uuid, "069a79f4-44e9-4726-a5be-fca90e38aaf5")
@@ -35,19 +39,30 @@ class AuthTests(unittest.TestCase):
         self.assertIn("只支持离线模式", str(ctx.exception))
 
     def test_login_device_flow(self):
-        device = {"device_code": "dev", "user_code": "ABCD-EFGH",
-                  "verification_uri": "https://microsoft.com/devicelogin",
-                  "interval": 0, "expires_in": 900}
+        device = {
+            "device_code": "dev",
+            "user_code": "ABCD-EFGH",
+            "verification_uri": "https://microsoft.com/devicelogin",
+            "interval": 0,
+            "expires_in": 900,
+        }
         token = {"access_token": "ms-access", "refresh_token": "refresh"}
-        account = auth.Account(name="Notch", uuid="uuid", access_token="mc",
-                               refresh_token="refresh", expires_at=time.time() + 3600)
+        account = auth.Account(
+            name="Notch",
+            uuid="uuid",
+            access_token="mc",
+            refresh_token="refresh",
+            expires_at=time.time() + 3600,
+        )
         codes = []
-        with mock.patch("mcl.auth._post_form", side_effect=[device, token]), \
-                mock.patch("mcl.auth.time.sleep"), \
-                mock.patch("mcl.auth._chain", return_value=account), \
-                mock.patch("mcl.auth.save_account") as save:
-            with mock.patch("mcl.auth.MICROSOFT_LOGIN_ENABLED", True):
-                result = auth.login("client-id", on_code=codes.append)
+        with (
+            mock.patch("mcl.auth._post_form", side_effect=[device, token]),
+            mock.patch("mcl.auth.time.sleep"),
+            mock.patch("mcl.auth._chain", return_value=account),
+            mock.patch("mcl.auth.save_account") as save,
+            mock.patch("mcl.auth.MICROSOFT_LOGIN_ENABLED", True),
+        ):
+            result = auth.login("client-id", on_code=codes.append)
         self.assertEqual(result.name, "Notch")
         self.assertEqual(codes[0]["user_code"], "ABCD-EFGH")
         save.assert_called_once()
@@ -55,9 +70,14 @@ class AuthTests(unittest.TestCase):
     def test_account_cache(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "accounts.json"
-            account = auth.Account(name="Notch", uuid="uuid", access_token="mc",
-                                   refresh_token="refresh", expires_at=time.time() + 3600,
-                                   client_id="cid")
+            account = auth.Account(
+                name="Notch",
+                uuid="uuid",
+                access_token="mc",
+                refresh_token="refresh",
+                expires_at=time.time() + 3600,
+                client_id="cid",
+            )
             with mock.patch("mcl.auth.accounts_path", return_value=path):
                 auth.save_account(account)
                 loaded = auth.load_account()

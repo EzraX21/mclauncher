@@ -87,7 +87,13 @@ class UI:
         else:
             edge, corner, bottom = "│", ("┌", "┐"), ("└", "┘")
         print()
-        print("  " + corner[0] + self.paint(f" {title} ", "bold") + "─" * (inner - display_width(title) - 2) + corner[1])
+        print(
+            "  "
+            + corner[0]
+            + self.paint(f" {title} ", "bold")
+            + "─" * (inner - display_width(title) - 2)
+            + corner[1]
+        )
         for key, value in rows:
             content = " " + pad(f"{pad(key, key_width)}{value}", inner - 2) + " "
             print("  " + edge + content + edge)

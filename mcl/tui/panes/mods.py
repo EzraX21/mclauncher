@@ -7,10 +7,10 @@ import threading
 from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
-from textual.widgets import Button, DataTable, Input, RichLog, Select, Static
+from textual.widgets import Button, DataTable, Input, RichLog, Select
 
 from ... import curseforge, modrinth
-from ...mods import find, list_mods, remove, set_enabled
+from ...mods import list_mods, remove, set_enabled
 from ...platforms import open_in_file_manager
 from ...progress import human_size
 from ...versions import detect_loader, resolve, scan
@@ -22,8 +22,11 @@ class ModsPane(Vertical):
         yield PaneTitle("模组")
         with Horizontal(classes="row"):
             yield Select([], prompt="选择版本", id="m-version")
-            yield Select([("Modrinth", "modrinth"), ("CurseForge", "curseforge")],
-                         value="modrinth", id="m-provider")
+            yield Select(
+                [("Modrinth", "modrinth"), ("CurseForge", "curseforge")],
+                value="modrinth",
+                id="m-provider",
+            )
             yield Button("刷新", id="m-refresh", variant="primary")
             yield Button("启用 / 禁用", id="m-toggle")
             yield Button("删除", id="m-delete", variant="error")
@@ -64,7 +67,9 @@ class ModsPane(Vertical):
         select = self.query_one("#m-version", Select)
         if options:
             select.set_options(options)
-            target = self.cfg.last_version if self.cfg.last_version in {v.id for v in versions} else None
+            target = (
+                self.cfg.last_version if self.cfg.last_version in {v.id for v in versions} else None
+            )
             select.value = target or options[0][1]
         else:
             select.set_options([("（没有已装版本）", None)])
@@ -169,15 +174,20 @@ class ModsPane(Vertical):
         self.log_view.display = True
         loader, game = self._loader_and_game(version_id)
         if loader == "vanilla":
-            self._log("[yellow]这个版本是原版，没有加载器，搜不到模组。"
-                      "先去「版本」页点「装加载器」。[/]")
-            self.app.notify("原版版本没有加载器：先装 Fabric / Quilt / Forge / NeoForge",
-                            severity="warning", timeout=8)
+            self._log(
+                "[yellow]这个版本是原版，没有加载器，搜不到模组。先去「版本」页点「装加载器」。[/]"
+            )
+            self.app.notify(
+                "原版版本没有加载器：先装 Fabric / Quilt / Forge / NeoForge",
+                severity="warning",
+                timeout=8,
+            )
             return
         provider = self.provider()
         if provider == "curseforge" and not curseforge.api_key(self.cfg):
-            self._log("[yellow]没配 CurseForge API key，先用 Modrinth，"
-                      "或设置 CURSEFORGE_API_KEY[/]")
+            self._log(
+                "[yellow]没配 CurseForge API key，先用 Modrinth，或设置 CURSEFORGE_API_KEY[/]"
+            )
             return
         self._log(f"搜索 {query}（{game} / {loader} / {provider}）…")
         self._search_worker(query, loader, game, provider)
@@ -199,8 +209,7 @@ class ModsPane(Vertical):
             return
         loader, game = self._loader_and_game(version_id)
         if loader == "vanilla":
-            self.app.notify("这个版本是原版，装不了模组：先装加载器",
-                            severity="warning", timeout=8)
+            self.app.notify("这个版本是原版，装不了模组：先装加载器", severity="warning", timeout=8)
             return
         hit = self.results[row]
         self.log_view.display = True
@@ -220,14 +229,18 @@ class ModsPane(Vertical):
         ui_call(self, self._log, message)
 
     @work(thread=True, group="mod-search", exclusive=True)
-    def _search_worker(self, query: str, loader: str, game: str, provider: str = "modrinth") -> None:
+    def _search_worker(
+        self, query: str, loader: str, game: str, provider: str = "modrinth"
+    ) -> None:
         try:
             if provider == "curseforge":
-                hits = curseforge.search(query, loader=loader, game_version=game, limit=12,
-                                         config=self.cfg)
+                hits = curseforge.search(
+                    query, loader=loader, game_version=game, limit=12, config=self.cfg
+                )
             else:
-                hits = modrinth.search(query, loader=loader, game_version=game, limit=12,
-                                       source=self.cfg.source)
+                hits = modrinth.search(
+                    query, loader=loader, game_version=game, limit=12, source=self.cfg.source
+                )
         except Exception as exc:  # noqa: BLE001
             self._log_threadsafe(f"[red]搜索失败：{exc}[/]")
             return
@@ -246,8 +259,9 @@ class ModsPane(Vertical):
         for hit in self.results:
             table.add_row(hit.title, hit.slug, f"{hit.downloads:,}")
 
-    def _install_curseforge(self, version_id: str, slug: str, loader: str,
-                            game: str, cancel) -> None:
+    def _install_curseforge(
+        self, version_id: str, slug: str, loader: str, game: str, cancel
+    ) -> None:
         key = curseforge.require_key(self.cfg)
         try:
             mod_id = int(slug)
@@ -256,8 +270,7 @@ class ModsPane(Vertical):
         file = curseforge.latest_file(mod_id, loader, game, key=key)
         if file is None:
             raise RuntimeError(f"CurseForge 上没有适配 {game} / {loader} 的文件")
-        path = curseforge.download_file(file, self.cfg.mods_dir(version_id), key=key,
-                                       cancel=cancel)
+        path = curseforge.download_file(file, self.cfg.mods_dir(version_id), key=key, cancel=cancel)
         self._log_threadsafe(f"[green]已安装 {path.name}[/]")
         for dependency_id in curseforge.required_dependency_ids(file):
             if cancel is not None and cancel.is_set():
@@ -265,8 +278,9 @@ class ModsPane(Vertical):
             dep_file = curseforge.latest_file(dependency_id, loader, game, key=key)
             if dep_file is None:
                 continue
-            dep_path = curseforge.download_file(dep_file, self.cfg.mods_dir(version_id),
-                                                key=key, cancel=cancel)
+            dep_path = curseforge.download_file(
+                dep_file, self.cfg.mods_dir(version_id), key=key, cancel=cancel
+            )
             self._log_threadsafe(f"前置：{dep_path.name}")
         ui_call(self, self.refresh_mods)
 
@@ -282,8 +296,9 @@ class ModsPane(Vertical):
         self.cancel_event = None
 
     @work(thread=True, group="mod-install", exclusive=True)
-    def _install_worker(self, version_id: str, slug: str, loader: str, game: str,
-                        provider: str = "modrinth") -> None:
+    def _install_worker(
+        self, version_id: str, slug: str, loader: str, game: str, provider: str = "modrinth"
+    ) -> None:
         source = self.cfg.source
         cancel = self.cancel_event
         try:
@@ -297,8 +312,9 @@ class ModsPane(Vertical):
                 return
             if cancel is not None and cancel.is_set():
                 raise RuntimeError("已取消")
-            path = modrinth.download_version(version, self.cfg.mods_dir(version_id), source,
-                                             cancel=cancel)
+            path = modrinth.download_version(
+                version, self.cfg.mods_dir(version_id), source, cancel=cancel
+            )
             self._log_threadsafe(f"[green]已安装 {path.name}[/]")
             for dependency in modrinth.required_dependencies(version):
                 if cancel is not None and cancel.is_set():
@@ -306,11 +322,14 @@ class ModsPane(Vertical):
                 if dependency.get("version_id"):
                     dep = modrinth.get_version(dependency["version_id"], source)
                 else:
-                    dep = modrinth.latest_version(dependency.get("project_id", ""), loader, game, source)
+                    dep = modrinth.latest_version(
+                        dependency.get("project_id", ""), loader, game, source
+                    )
                 if not dep:
                     continue
-                dep_path = modrinth.download_version(dep, self.cfg.mods_dir(version_id), source,
-                                                     cancel=cancel)
+                dep_path = modrinth.download_version(
+                    dep, self.cfg.mods_dir(version_id), source, cancel=cancel
+                )
                 self._log_threadsafe(f"前置：{dep_path.name}")
             ui_call(self, self.refresh_mods)
         except Exception as exc:  # noqa: BLE001

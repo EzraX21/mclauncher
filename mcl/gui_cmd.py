@@ -30,8 +30,14 @@ def _native_window(url: str) -> bool:
     except ImportError:
         return False
     try:
-        webview.create_window("MCL · mclauncher", url, width=1180, height=760,
-                              min_size=(900, 600), background_color="#f5f6f8")
+        webview.create_window(
+            "MCL · mclauncher",
+            url,
+            width=1180,
+            height=760,
+            min_size=(900, 600),
+            background_color="#f5f6f8",
+        )
         webview.start()
         return True
     except Exception:  # noqa: BLE001 - 没有可用的 webview 后端就交给后面的兜底

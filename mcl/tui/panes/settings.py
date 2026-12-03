@@ -32,13 +32,21 @@ class SettingsPane(Vertical):
             yield Input(id="s-username")
         with Horizontal(classes="row"):
             yield Static("CurseForge key", classes="label")
-            yield Input(placeholder="可选，模组来源选 CurseForge 时需要", password=True, id="s-cf-key")
+            yield Input(
+                placeholder="可选，模组来源选 CurseForge 时需要", password=True, id="s-cf-key"
+            )
         with Horizontal(classes="row"):
             yield Static("版本隔离", classes="label")
             yield Switch(value=True, id="s-isolate")
             yield Static("下载源", classes="label")
-            yield Select([("仅官方（默认）", "official"), ("BMCLAPI 镜像优先", "auto"),
-                          ("自定义镜像", "custom")], id="s-source")
+            yield Select(
+                [
+                    ("仅官方（默认）", "official"),
+                    ("BMCLAPI 镜像优先", "auto"),
+                    ("自定义镜像", "custom"),
+                ],
+                id="s-source",
+            )
         with Horizontal(classes="row"):
             yield Static("镜像 URL", classes="label")
             yield Input(placeholder="https://bmclapi2.bangbang93.com", id="s-mirror")

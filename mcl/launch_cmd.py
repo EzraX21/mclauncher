@@ -6,12 +6,11 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from . import auth, prompts
+from . import auth, prompts, skin
 from .config import Config
-from . import skin
 from .java import JavaRuntime, component_for, ensure_java, find_all, pick, pick_exact, probe
 from .launch import build_command, ensure_libraries, prepare_natives, run
-from .progress import ProgressReporter, human_size
+from .progress import ProgressReporter
 from .ui import UI
 from .versions import VersionError, resolve, scan
 
@@ -29,8 +28,14 @@ def _select_version(ui: UI, cfg: Config, requested: Optional[str], interactive: 
     raise VersionError("请指定版本号，例如：mcl launch 1.20.1")
 
 
-def _select_java(ui: UI, cfg: Config, required: Optional[int], requested: Optional[str],
-                 interactive: bool, dry_run: bool) -> Optional[JavaRuntime]:
+def _select_java(
+    ui: UI,
+    cfg: Config,
+    required: Optional[int],
+    requested: Optional[str],
+    interactive: bool,
+    dry_run: bool,
+) -> Optional[JavaRuntime]:
     if requested:
         runtime = probe(Path(requested).expanduser())
         if runtime is None:
@@ -79,9 +84,13 @@ def run_launch(args, ui: UI, cfg: Config) -> int:
         phase["count"] += 1
         return ProgressReporter(label, files, total_bytes)
 
-    prompts.spinner(ui, "检查依赖库",
-                    lambda: ensure_libraries(resolved, cfg.root(), jobs=cfg.jobs,
-                                             on_phase=on_phase, source=cfg.source))
+    prompts.spinner(
+        ui,
+        "检查依赖库",
+        lambda: ensure_libraries(
+            resolved, cfg.root(), jobs=cfg.jobs, on_phase=on_phase, source=cfg.source
+        ),
+    )
     prompts.spinner(ui, "解压 natives", lambda: prepare_natives(resolved, cfg.root()))
 
     account = None

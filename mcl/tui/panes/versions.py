@@ -7,12 +7,13 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, DataTable, ProgressBar, RichLog, Static
 
-from ...java import ensure_java
 from ... import auth, skin
+from ...java import ensure_java
 from ...launch import build_command, ensure_libraries, prepare_natives, spawn, wait
 from ...loaders import install as install_loader
 from ...mods import list_mods
-from ...versions import VersionError, load_version, remove as remove_version, resolve, scan
+from ...versions import VersionError, load_version, resolve, scan
+from ...versions import remove as remove_version
 from ..common import Confirm, PaneTitle, UiProgress, ui_call
 from .loader import LoaderScreen
 
@@ -131,8 +132,11 @@ class VersionsPane(Vertical):
             self._log(f"[red]已删除 {version_id}[/]")
             self.refresh_versions()
 
-        detail = ("该版本目录里的存档、模组和配置会一起删除"
-                  if self.cfg.isolate_versions else "公共存档和模组不会动")
+        detail = (
+            "该版本目录里的存档、模组和配置会一起删除"
+            if self.cfg.isolate_versions
+            else "公共存档和模组不会动"
+        )
         self.app.push_screen(Confirm(f"删除版本 {version_id}？{detail}。"), done)
 
     def _open_loader(self) -> None:
@@ -183,18 +187,26 @@ class VersionsPane(Vertical):
     def _launch(self, version_id: str) -> None:
         try:
             resolved = resolve(self.cfg.root(), version_id)
-            java = ensure_java(self.cfg, resolved.java_major,
-                               on_phase=self._progress, note=self._log_threadsafe)
+            java = ensure_java(
+                self.cfg, resolved.java_major, on_phase=self._progress, note=self._log_threadsafe
+            )
             self._finish_progress()
             self._log_threadsafe(f"Java：{java.display}")
 
-            ensure_libraries(resolved, self.cfg.root(), jobs=self.cfg.jobs,
-                             on_phase=self._progress, source=self.cfg.source)
+            ensure_libraries(
+                resolved,
+                self.cfg.root(),
+                jobs=self.cfg.jobs,
+                on_phase=self._progress,
+                source=self.cfg.source,
+            )
             self._finish_progress()
             prepare_natives(resolved, self.cfg.root())
 
             account = auth.ensure_account(self.cfg)
-            self._log_threadsafe(f"账号：{account.name}（微软正版）" if account else "账号：离线模式")
+            self._log_threadsafe(
+                f"账号：{account.name}（微软正版）" if account else "账号：离线模式"
+            )
             command = build_command(resolved, self.cfg, java, account=account)
             if command.missing:
                 self._log_threadsafe(f"[red]缺少 {len(command.missing)} 个文件，先补全[/]")
@@ -218,13 +230,18 @@ class VersionsPane(Vertical):
         try:
             base = load_version(self.cfg.root(), game)
             required = (base.get("javaVersion") or {}).get("majorVersion")
-            java = ensure_java(self.cfg, required, on_phase=self._progress,
-                               note=self._log_threadsafe)
+            java = ensure_java(
+                self.cfg, required, on_phase=self._progress, note=self._log_threadsafe
+            )
             self._finish_progress()
             self._log_threadsafe(f"使用 {java.display}")
             version_id = install_loader(
-                loader, game, self.cfg.root(), loader_version,
-                source=self.cfg.source, java=java.path,
+                loader,
+                game,
+                self.cfg.root(),
+                loader_version,
+                source=self.cfg.source,
+                java=java.path,
                 on_log=self._log_threadsafe,
             )
             self._log_threadsafe(f"[green]已创建 {version_id}[/]")

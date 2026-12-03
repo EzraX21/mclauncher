@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import mimetypes
 import os
@@ -14,18 +15,34 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import (__version__, auth, crash, doctor, java, loaders, modpacks, modrinth,
-               resources, servers, skin, update, vsettings)
-from .mods import find as find_mods, list_mods, remove as remove_mod, set_enabled
+from . import (
+    __version__,
+    auth,
+    crash,
+    doctor,
+    java,
+    loaders,
+    modpacks,
+    modrinth,
+    resources,
+    servers,
+    skin,
+    update,
+    vsettings,
+)
 from .config import Config, config_path
 from .installer import build_plan, execute
 from .java import ensure_java
 from .launch import build_command, ensure_libraries, prepare_natives, spawn
 from .manifest import Manifest
+from .mods import find as find_mods
+from .mods import list_mods, set_enabled
+from .mods import remove as remove_mod
 from .rules import os_name
-from .versions import (VersionError, detect_loader, copy as copy_version, open_folder,
-                       remove as remove_version, rename as rename_version, resolve, scan,
-                       version_size)
+from .versions import VersionError, detect_loader, open_folder, resolve, scan, version_size
+from .versions import copy as copy_version
+from .versions import remove as remove_version
+from .versions import rename as rename_version
 
 TASKS: dict[str, dict] = {}
 UPDATE_CACHE: dict = {"at": 0.0, "data": None}
@@ -40,11 +57,14 @@ def _log(task: dict, message: str) -> None:
         del task["log"][:-300]
 
 
-def _progress(task: dict, label: str, files: int, total_bytes: int) -> "TaskSink":
+def _progress(task: dict, label: str, files: int, total_bytes: int) -> TaskSink:
     with TASKS_LOCK:
         task["progress"] = {
-            "phase": label, "done_files": 0, "total_files": files,
-            "done_bytes": 0, "total_bytes": total_bytes,
+            "phase": label,
+            "done_files": 0,
+            "total_files": files,
+            "done_bytes": 0,
+            "total_bytes": total_bytes,
         }
     return TaskSink(task)
 
@@ -116,21 +136,27 @@ def _versions() -> list[dict]:
     result = []
     for version in scan(cfg.root()):
         mods_dir = cfg.mods_path(version.id)
-        mods = len(list(mods_dir.glob("*.jar"))) + len(list(mods_dir.glob("*.jar.disabled"))) if mods_dir.exists() else 0
+        mods = (
+            len(list(mods_dir.glob("*.jar"))) + len(list(mods_dir.glob("*.jar.disabled")))
+            if mods_dir.exists()
+            else 0
+        )
         has_jar = version.has_jar
         if not has_jar:
             try:
                 has_jar = resolve(cfg.root(), version.id).client_jar.exists()
             except Exception:  # noqa: BLE001
                 has_jar = False
-        result.append({
-            "id": version.id,
-            "loader": version.loader,
-            "java": version.java_major,
-            "mods": mods,
-            "has_jar": has_jar,
-            "type": version.type,
-        })
+        result.append(
+            {
+                "id": version.id,
+                "loader": version.loader,
+                "java": version.java_major,
+                "mods": mods,
+                "has_jar": has_jar,
+                "type": version.type,
+            }
+        )
     return result
 
 
@@ -148,6 +174,7 @@ def _default_version() -> str:
 
 # ---------------------------------------------------------------- 任务
 
+
 def start_install(version_id: str, with_assets: bool, loader: str = "") -> dict:
     cfg = _ACTIVE_CFG
     task = _new_task("install")
@@ -156,11 +183,16 @@ def start_install(version_id: str, with_assets: bool, loader: str = "") -> dict:
         try:
             manifest = _manifest(cfg)
             version_json = manifest.version_json(manifest.resolve(version_id))
-            plan = build_plan(version_json, cfg.root(), with_assets=with_assets,
-                              source=cfg.source)
-            _log(task, f"计划：{plan.total_files} 个文件，{round(plan.total_bytes / 1048576, 1)} MB")
-            result = execute(plan, jobs=cfg.jobs, on_phase=lambda label, files, size: _progress(task, label, files, size),
-                             on_note=lambda message: _log(task, message))
+            plan = build_plan(version_json, cfg.root(), with_assets=with_assets, source=cfg.source)
+            _log(
+                task, f"计划：{plan.total_files} 个文件，{round(plan.total_bytes / 1048576, 1)} MB"
+            )
+            result = execute(
+                plan,
+                jobs=cfg.jobs,
+                on_phase=lambda label, files, size: _progress(task, label, files, size),
+                on_note=lambda message: _log(task, message),
+            )
             if result.errors:
                 raise RuntimeError(result.errors[0])
             final_version = version_id
@@ -174,8 +206,11 @@ def start_install(version_id: str, with_assets: bool, loader: str = "") -> dict:
                     java = runtime.path
                     _log(task, f"使用 {runtime.display}")
                 final_version = loaders.install(
-                    loader, import_version, cfg.root(),
-                    source=cfg.source, java=java,
+                    loader,
+                    import_version,
+                    cfg.root(),
+                    source=cfg.source,
+                    java=java,
                     on_log=lambda message: _log(task, message),
                 )
                 _log(task, f"加载器版本：{final_version}")
@@ -197,11 +232,20 @@ def start_loader(version_id: str, loader: str) -> dict:
         try:
             resolved = resolve(cfg.root(), version_id)
             game = resolved.chain[0]
-            java = ensure_java(cfg, resolved.java_major,
-                               on_phase=lambda label, files, size: _progress(task, label, files, size),
-                               note=lambda message: _log(task, message))
-            created = loaders.install(loader, game, cfg.root(), source=cfg.source,
-                                      java=java.path, on_log=lambda message: _log(task, message))
+            java = ensure_java(
+                cfg,
+                resolved.java_major,
+                on_phase=lambda label, files, size: _progress(task, label, files, size),
+                note=lambda message: _log(task, message),
+            )
+            created = loaders.install(
+                loader,
+                game,
+                cfg.root(),
+                source=cfg.source,
+                java=java.path,
+                on_log=lambda message: _log(task, message),
+            )
             task["result"] = {"version": created}
             task["state"] = "done"
         except Exception as exc:  # noqa: BLE001
@@ -228,9 +272,13 @@ def start_mod_install(version_id: str, slug: str) -> dict:
             path = modrinth.download_version(version, cfg.mods_dir(version_id), cfg.source)
             _log(task, f"已安装 {path.name}")
             for dependency in modrinth.required_dependencies(version):
-                dep = (modrinth.get_version(dependency["version_id"], cfg.source)
-                       if dependency.get("version_id")
-                       else modrinth.latest_version(dependency.get("project_id", ""), loader, game, cfg.source))
+                dep = (
+                    modrinth.get_version(dependency["version_id"], cfg.source)
+                    if dependency.get("version_id")
+                    else modrinth.latest_version(
+                        dependency.get("project_id", ""), loader, game, cfg.source
+                    )
+                )
                 if not dep:
                     continue
                 dep_path = modrinth.download_version(dep, cfg.mods_dir(version_id), cfg.source)
@@ -261,10 +309,15 @@ def start_login(client_id: str) -> dict:
                     "user_code": device.get("user_code", ""),
                     "verification_uri": device.get("verification_uri", ""),
                 }
-            _log(task, f"打开 {task['result']['verification_uri']}，输入 {task['result']['user_code']}")
+            _log(
+                task,
+                f"打开 {task['result']['verification_uri']}，输入 {task['result']['user_code']}",
+            )
 
         try:
-            account = auth.login(client_id, on_code=on_code, on_status=lambda message: _log(task, message))
+            account = auth.login(
+                client_id, on_code=on_code, on_status=lambda message: _log(task, message)
+            )
             with TASKS_LOCK:
                 task["result"] = {"account": account.public()}
             task["state"] = "done"
@@ -288,7 +341,9 @@ def start_modpack(data: bytes, filename: str, name: str = "") -> dict:
     def run() -> None:
         try:
             version_id = modpacks.install(
-                path, cfg, name=name or None,
+                path,
+                cfg,
+                name=name or None,
                 on_log=lambda message: _log(task, message),
                 on_phase=lambda label, files, size: _progress(task, label, files, size),
             )
@@ -298,17 +353,16 @@ def start_modpack(data: bytes, filename: str, name: str = "") -> dict:
             task["error"] = str(exc)
             task["state"] = "error"
         finally:
-            try:
+            with contextlib.suppress(OSError):
                 path.unlink()
-            except OSError:
-                pass
 
     threading.Thread(target=run, daemon=True).start()
     return task
 
 
-def start_resource_install(kind: str, version_id: str, slug: str,
-                           world: Optional[str] = None) -> dict:
+def start_resource_install(
+    kind: str, version_id: str, slug: str, world: Optional[str] = None
+) -> dict:
     cfg = _ACTIVE_CFG
     task = _new_task("resource")
 
@@ -332,13 +386,15 @@ def java_listing() -> dict:
     configured = str(cfg.java_path or "").strip()
     runtimes = []
     for runtime in java.find_all(cfg):
-        runtimes.append({
-            "display": runtime.display,
-            "path": str(runtime.path),
-            "major": runtime.major,
-            "version": runtime.version,
-            "configured": configured != "" and str(runtime.path) == configured,
-        })
+        runtimes.append(
+            {
+                "display": runtime.display,
+                "path": str(runtime.path),
+                "major": runtime.major,
+                "version": runtime.version,
+                "configured": configured != "" and str(runtime.path) == configured,
+            }
+        )
     return {
         "runtimes": runtimes,
         "configured": configured,
@@ -355,13 +411,17 @@ def start_java_install(major: int) -> dict:
             component = java.component_for(major)
             _log(task, f"从 Mojang 下载 {component} …")
             path = java.install_runtime(
-                component, cfg.root(), jobs=cfg.jobs,
+                component,
+                cfg.root(),
+                jobs=cfg.jobs,
                 on_phase=lambda label, files, size: _progress(task, label, files, size),
                 source=cfg.source,
             )
             runtime = java.probe(path)
-            task["result"] = {"path": str(path),
-                              "display": runtime.display if runtime else str(path)}
+            task["result"] = {
+                "path": str(path),
+                "display": runtime.display if runtime else str(path),
+            }
             _log(task, f"装好了：{path}")
             task["state"] = "done"
         except Exception as exc:  # noqa: BLE001
@@ -378,7 +438,8 @@ def _export_modpack(body: dict) -> dict:
     if not version_id:
         raise RuntimeError("缺少版本号")
     return modpacks.export(
-        _ACTIVE_CFG, version_id,
+        _ACTIVE_CFG,
+        version_id,
         name=str(body.get("name") or "") or None,
         include_saves=bool(body.get("with_saves", False)),
     )
@@ -406,11 +467,14 @@ def launch_version(version_id: str, join: Optional[tuple[str, int]] = None) -> d
 
 # ---------------------------------------------------------------- HTTP
 
+
 def _static_dir() -> Optional[Path]:
     env = os.environ.get("MCL_WEB_DIR")
-    candidates = [Path(env) if env else None,
-                  Path(__file__).parent.parent / "gui" / "dist",
-                  Path(__file__).parent / "webui_dist"]
+    candidates = [
+        Path(env) if env else None,
+        Path(__file__).parent.parent / "gui" / "dist",
+        Path(__file__).parent / "webui_dist",
+    ]
     for candidate in candidates:
         if candidate and (candidate / "index.html").exists():
             return candidate
@@ -456,19 +520,23 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if parsed.path == "/api/state":
                 account = auth.load_account() if auth.MICROSOFT_LOGIN_ENABLED else None
-                return self._json({
-                    "version": __version__,
-                    "config": _config_dict(_ACTIVE_CFG),
-                    "versions": _versions(),
-                    "account": account.public() if account else None,
-                    "default_client_id": auth.DEFAULT_CLIENT_ID,
-                    "platform": os_name(),
-                })
+                return self._json(
+                    {
+                        "version": __version__,
+                        "config": _config_dict(_ACTIVE_CFG),
+                        "versions": _versions(),
+                        "account": account.public() if account else None,
+                        "default_client_id": auth.DEFAULT_CLIENT_ID,
+                        "platform": os_name(),
+                    }
+                )
             if parsed.path == "/api/update":
                 import time as _time
 
-                fresh = UPDATE_CACHE["data"] is not None and \
-                    (_time.time() - UPDATE_CACHE["at"]) < UPDATE_TTL
+                fresh = (
+                    UPDATE_CACHE["data"] is not None
+                    and (_time.time() - UPDATE_CACHE["at"]) < UPDATE_TTL
+                )
                 if fresh and query.get("force", [""])[0] in ("", "0", "false"):
                     return self._json({**UPDATE_CACHE["data"], "cached": True})
                 try:
@@ -485,8 +553,9 @@ class Handler(BaseHTTPRequestHandler):
                 version_id = (query.get("version", [""])[0] or "").strip() or _default_version()
                 if not version_id:
                     return self._error("还没有安装任何版本", 404)
-                return self._json({"version": version_id,
-                                   "worlds": resources.worlds(_ACTIVE_CFG, version_id)})
+                return self._json(
+                    {"version": version_id, "worlds": resources.worlds(_ACTIVE_CFG, version_id)}
+                )
             if parsed.path == "/api/java":
                 return self._json(java_listing())
             if parsed.path == "/api/about":
@@ -503,20 +572,25 @@ class Handler(BaseHTTPRequestHandler):
                     return self._error(str(exc), 404)
                 directory = _ACTIVE_CFG.version_dir(version_id)
                 mods_dir = _ACTIVE_CFG.mods_path(version_id)
-                mods = (len(list(mods_dir.glob("*.jar"))) + len(list(mods_dir.glob("*.jar.disabled")))
-                        if mods_dir.exists() else 0)
-                return self._json({
-                    "id": version_id,
-                    "path": str(directory),
-                    "size": version_size(directory) if directory.exists() else 0,
-                    "loader": detect_loader(version_id, resolved.data),
-                    "java": resolved.java_major,
-                    "mods": mods,
-                    "has_jar": resolved.client_jar.exists(),
-                    "type": resolved.version_type,
-                    "inherits": resolved.chain[1] if len(resolved.chain) > 1 else "",
-                    "options": vsettings.get(version_id),
-                })
+                mods = (
+                    len(list(mods_dir.glob("*.jar"))) + len(list(mods_dir.glob("*.jar.disabled")))
+                    if mods_dir.exists()
+                    else 0
+                )
+                return self._json(
+                    {
+                        "id": version_id,
+                        "path": str(directory),
+                        "size": version_size(directory) if directory.exists() else 0,
+                        "loader": detect_loader(version_id, resolved.data),
+                        "java": resolved.java_major,
+                        "mods": mods,
+                        "has_jar": resolved.client_jar.exists(),
+                        "type": resolved.version_type,
+                        "inherits": resolved.chain[1] if len(resolved.chain) > 1 else "",
+                        "options": vsettings.get(version_id),
+                    }
+                )
             if parsed.path == "/api/version/options":
                 version_id = (query.get("id", [""])[0] or "").strip()
                 if not version_id:
@@ -525,13 +599,20 @@ class Handler(BaseHTTPRequestHandler):
             if parsed.path == "/api/remote":
                 manifest = _manifest(_ACTIVE_CFG)
                 needle = (query.get("q", [""])[0] or "").lower()
-                versions = [{"id": v.id, "type": v.type, "release": v.release_time[:10]}
-                            for v in manifest.versions if not needle or needle in v.id.lower()]
-                return self._json({
-                    "latest": {"release": manifest.latest_release,
-                               "snapshot": manifest.latest_snapshot},
-                    "versions": versions[:400],
-                })
+                versions = [
+                    {"id": v.id, "type": v.type, "release": v.release_time[:10]}
+                    for v in manifest.versions
+                    if not needle or needle in v.id.lower()
+                ]
+                return self._json(
+                    {
+                        "latest": {
+                            "release": manifest.latest_release,
+                            "snapshot": manifest.latest_snapshot,
+                        },
+                        "versions": versions[:400],
+                    }
+                )
             if parsed.path == "/api/mods":
                 version_id = query.get("version", [""])[0]
                 text = query.get("q", [""])[0]
@@ -542,14 +623,25 @@ class Handler(BaseHTTPRequestHandler):
                 game = resolved.chain[0]
                 if loader == "vanilla":
                     return self._error("这个版本没有加载器，先装 Fabric/Forge")
-                hits = modrinth.search(text, loader=loader, game_version=game, limit=20,
-                                       source=_ACTIVE_CFG.source)
-                return self._json({
-                    "loader": loader, "game": game,
-                    "hits": [{"slug": hit.slug, "title": hit.title,
-                              "description": hit.description, "downloads": hit.downloads,
-                              "author": hit.author} for hit in hits],
-                })
+                hits = modrinth.search(
+                    text, loader=loader, game_version=game, limit=20, source=_ACTIVE_CFG.source
+                )
+                return self._json(
+                    {
+                        "loader": loader,
+                        "game": game,
+                        "hits": [
+                            {
+                                "slug": hit.slug,
+                                "title": hit.title,
+                                "description": hit.description,
+                                "downloads": hit.downloads,
+                                "author": hit.author,
+                            }
+                            for hit in hits
+                        ],
+                    }
+                )
             if parsed.path == "/api/resources":
                 kind = query.get("kind", ["shader"])[0]
                 version_id = query.get("version", [""])[0]
@@ -559,10 +651,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self._error("缺少 version")
                 try:
                     if text:
-                        return self._json({"hits": resources.search(
-                            kind, text, _ACTIVE_CFG, version_id)})
-                    return self._json({"files": resources.local(
-                        kind, _ACTIVE_CFG, version_id, world)})
+                        return self._json(
+                            {"hits": resources.search(kind, text, _ACTIVE_CFG, version_id)}
+                        )
+                    return self._json(
+                        {"files": resources.local(kind, _ACTIVE_CFG, version_id, world)}
+                    )
                 except resources.ResourceError as exc:
                     return self._error(str(exc), 400)
             if parsed.path == "/api/servers":
@@ -576,7 +670,7 @@ class Handler(BaseHTTPRequestHandler):
                     except ValueError:
                         timeout = 2.0
                     results = servers.ping_servers(data["servers"], timeout=timeout)
-                    for item, result in zip(data["servers"], results):
+                    for item, result in zip(data["servers"], results, strict=False):
                         item["status"] = result
                 return self._json(data)
             if parsed.path == "/api/crash":
@@ -587,10 +681,20 @@ class Handler(BaseHTTPRequestHandler):
                 if not version_id:
                     return self._error("缺少 version")
                 items = list_mods(_ACTIVE_CFG.mods_path(version_id))
-                return self._json({"mods": [{
-                    "name": mod.name, "enabled": mod.enabled, "size": mod.size,
-                    "title": mod.title or mod.name, "version": mod.version or "",
-                } for mod in items]})
+                return self._json(
+                    {
+                        "mods": [
+                            {
+                                "name": mod.name,
+                                "enabled": mod.enabled,
+                                "size": mod.size,
+                                "title": mod.title or mod.name,
+                                "version": mod.version or "",
+                            }
+                            for mod in items
+                        ]
+                    }
+                )
             if parsed.path.startswith("/api/task/"):
                 task_id = parsed.path.rsplit("/", 1)[-1]
                 with TASKS_LOCK:
@@ -629,9 +733,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"config": _config_dict(_ACTIVE_CFG)})
             body = self._body()
             if parsed.path == "/api/install":
-                return self._json(start_install(
-                    body.get("id", ""), bool(body.get("assets", True)),
-                    str(body.get("loader", "") or "")))
+                return self._json(
+                    start_install(
+                        body.get("id", ""),
+                        bool(body.get("assets", True)),
+                        str(body.get("loader", "") or ""),
+                    )
+                )
             if parsed.path == "/api/loader":
                 return self._json(start_loader(body.get("id", ""), body.get("loader", "fabric")))
             if parsed.path == "/api/mods/install":
@@ -699,13 +807,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self._error("这个路径下没有能跑的 java", 400)
                 _ACTIVE_CFG.java_path = str(runtime.path)
                 _ACTIVE_CFG.save()
-                return self._json({"ok": True, "config": _config_dict(_ACTIVE_CFG),
-                                   "java": java_listing()})
+                return self._json(
+                    {"ok": True, "config": _config_dict(_ACTIVE_CFG), "java": java_listing()}
+                )
             if parsed.path == "/api/java/clear":
                 _ACTIVE_CFG.java_path = ""
                 _ACTIVE_CFG.save()
-                return self._json({"ok": True, "config": _config_dict(_ACTIVE_CFG),
-                                   "java": java_listing()})
+                return self._json(
+                    {"ok": True, "config": _config_dict(_ACTIVE_CFG), "java": java_listing()}
+                )
             if parsed.path == "/api/java/install":
                 try:
                     major = int(body.get("major") or 0)
@@ -743,40 +853,66 @@ class Handler(BaseHTTPRequestHandler):
                 except VersionError as exc:
                     return self._error(str(exc), 400)
                 return self._json({"ok": True, "path": str(target)})
-            if parsed.path in ("/api/servers/add", "/api/servers/update", "/api/servers/remove",
-                             "/api/servers/join"):
+            if parsed.path in (
+                "/api/servers/add",
+                "/api/servers/update",
+                "/api/servers/remove",
+                "/api/servers/join",
+            ):
                 version_id = str(body.get("version", "")).strip() or _default_version()
                 if not version_id:
                     return self._error("还没有安装任何版本", 404)
                 try:
                     if parsed.path == "/api/servers/add":
-                        return self._json(servers.add(_ACTIVE_CFG, version_id,
-                                                      str(body.get("name", "")), str(body.get("ip", ""))))
+                        return self._json(
+                            servers.add(
+                                _ACTIVE_CFG,
+                                version_id,
+                                str(body.get("name", "")),
+                                str(body.get("ip", "")),
+                            )
+                        )
                     index = body.get("index")
                     if not isinstance(index, int):
                         return self._error("缺少服务器序号", 400)
                     if parsed.path == "/api/servers/update":
-                        return self._json(servers.update(
-                            _ACTIVE_CFG, version_id, index,
-                            name=None if body.get("name") is None else str(body.get("name")),
-                            ip=None if body.get("ip") is None else str(body.get("ip"))))
+                        return self._json(
+                            servers.update(
+                                _ACTIVE_CFG,
+                                version_id,
+                                index,
+                                name=None if body.get("name") is None else str(body.get("name")),
+                                ip=None if body.get("ip") is None else str(body.get("ip")),
+                            )
+                        )
                     if parsed.path == "/api/servers/remove":
                         return self._json(servers.remove(_ACTIVE_CFG, version_id, index))
                     listing = servers.listing(_ACTIVE_CFG, version_id)
                     if not 0 <= index < len(listing["servers"]):
                         return self._error("找不到这个服务器", 404)
                     entry = listing["servers"][index]
-                    return self._json(launch_version(version_id, join=(entry["host"], entry["port"])))
+                    return self._json(
+                        launch_version(version_id, join=(entry["host"], entry["port"]))
+                    )
                 except servers.ServerError as exc:
                     return self._error(str(exc), 400)
             if parsed.path == "/api/resources/install":
-                return self._json(start_resource_install(
-                    body.get("kind", "shader"), body.get("version", ""),
-                    body.get("slug", ""), body.get("world") or None))
+                return self._json(
+                    start_resource_install(
+                        body.get("kind", "shader"),
+                        body.get("version", ""),
+                        body.get("slug", ""),
+                        body.get("world") or None,
+                    )
+                )
             if parsed.path == "/api/resources/delete":
-                ok = resources.remove(body.get("kind", "shader"), _ACTIVE_CFG,
-                                      body.get("version", ""), body.get("name", ""),
-                                      body.get("world") or None)
+                ok = resources.remove(
+                    body.get("kind", "shader"),
+                    _ACTIVE_CFG,
+                    body.get("version", ""),
+                    body.get("name", ""),
+                    body.get("world") or None,
+                )
                 return self._json({"ok": ok})
             if parsed.path == "/api/mods/local/toggle":
                 version_id = body.get("version", "")
@@ -801,9 +937,18 @@ class Handler(BaseHTTPRequestHandler):
                     body["mirror_url"] = mirror
                 if body.get("skin_model") not in (None, "classic", "slim"):
                     return self._error("皮肤模型只能是 classic 或 slim")
-                for key in ("game_dir", "java_path", "memory_mb", "username",
-                            "isolate_versions", "jobs", "download_source", "mirror_url",
-                            "custom_skin", "skin_model"):
+                for key in (
+                    "game_dir",
+                    "java_path",
+                    "memory_mb",
+                    "username",
+                    "isolate_versions",
+                    "jobs",
+                    "download_source",
+                    "mirror_url",
+                    "custom_skin",
+                    "skin_model",
+                ):
                     if key in body:
                         setattr(cfg, key, body[key])
                 if body.get("theme") in ("light", "dark", "system"):

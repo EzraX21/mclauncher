@@ -14,22 +14,22 @@ from mcl.nbt import (
 # 手写的一份 servers.dat：一个 Hypixel 服务器。用来证明字节序、名字长度、
 # 列表元素类型这些细节是对的，不是拿自己的写入器来自证。
 SERVERS_DAT = (
-    b"\x0a\x00\x00"                                    # 根 compound，名字空
-    b"\x09\x00\x07servers"                             # TAG_List，名字 servers
-    b"\x0a"                                            # 元素类型 compound
-    b"\x00\x00\x00\x01"                                # 1 个元素
+    b"\x0a\x00\x00"  # 根 compound，名字空
+    b"\x09\x00\x07servers"  # TAG_List，名字 servers
+    b"\x0a"  # 元素类型 compound
+    b"\x00\x00\x00\x01"  # 1 个元素
     # 列表元素只有 payload：没有 tag id、没有名字（NBT 规范）
-    b"\x08\x00\x04name\x00\x07Hypixel"                 # name = Hypixel
-    b"\x08\x00\x02ip\x00\x0emc.hypixel.net"            # ip = mc.hypixel.net
-    b"\x01\x00\x0eacceptTextures\x01"                  # acceptTextures = 1（byte）
-    b"\x00"                                            # 元素 compound 结束
-    b"\x00"                                            # 根 compound 结束
+    b"\x08\x00\x04name\x00\x07Hypixel"  # name = Hypixel
+    b"\x08\x00\x02ip\x00\x0emc.hypixel.net"  # ip = mc.hypixel.net
+    b"\x01\x00\x0eacceptTextures\x01"  # acceptTextures = 1（byte）
+    b"\x00"  # 元素 compound 结束
+    b"\x00"  # 根 compound 结束
 )
 
 EMPTY_SERVERS_DAT = (
     b"\x0a\x00\x00"
     b"\x09\x00\x07servers"
-    b"\x00"                                            # 空列表的元素类型按 0 写
+    b"\x00"  # 空列表的元素类型按 0 写
     b"\x00\x00\x00\x00"
     b"\x00"
 )

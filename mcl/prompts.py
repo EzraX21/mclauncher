@@ -35,17 +35,19 @@ def require() -> None:
 
 
 def style():
-    return questionary.Style([
-        ("qmark", "fg:#5fd7ff bold"),
-        ("question", "bold"),
-        ("answer", "fg:#5fd7ff bold"),
-        ("pointer", "fg:#5fd7ff bold"),
-        ("highlighted", "fg:#5fd7ff bold"),
-        ("selected", "fg:#5fd7ff"),
-        ("separator", "fg:#6c6c6c"),
-        ("instruction", "fg:#6c6c6c"),
-        ("disabled", "fg:#6c6c6c italic"),
-    ])
+    return questionary.Style(
+        [
+            ("qmark", "fg:#5fd7ff bold"),
+            ("question", "bold"),
+            ("answer", "fg:#5fd7ff bold"),
+            ("pointer", "fg:#5fd7ff bold"),
+            ("highlighted", "fg:#5fd7ff bold"),
+            ("selected", "fg:#5fd7ff"),
+            ("separator", "fg:#6c6c6c"),
+            ("instruction", "fg:#6c6c6c"),
+            ("disabled", "fg:#6c6c6c italic"),
+        ]
+    )
 
 
 def ask(prompt, ui: UI):
@@ -63,14 +65,16 @@ def confirm(ui: UI, message: str, default: bool = True) -> bool:
 
 def select(ui: UI, message: str, choices: list, default=None):
     require()
-    return ask(questionary.select(message, choices=choices, default=default,
-                                  qmark="›", style=style()), ui)
+    return ask(
+        questionary.select(message, choices=choices, default=default, qmark="›", style=style()), ui
+    )
 
 
 def text(ui: UI, message: str, default: str = "", validate=None) -> str:
     require()
-    return ask(questionary.text(message, default=default, validate=validate,
-                                qmark="›", style=style()), ui)
+    return ask(
+        questionary.text(message, default=default, validate=validate, qmark="›", style=style()), ui
+    )
 
 
 def choose_version(manifest: Manifest, ui: UI) -> VersionEntry:
@@ -80,21 +84,31 @@ def choose_version(manifest: Manifest, ui: UI) -> VersionEntry:
         Choice(title=f"最新快照     {manifest.latest_snapshot}", value=manifest.latest_snapshot),
         Separator("──────────── 全部版本（输入可搜索） ────────────"),
     ]
-    labels = {"release": "正式版", "snapshot": "快照", "old_beta": "远古 Beta", "old_alpha": "远古 Alpha"}
+    labels = {
+        "release": "正式版",
+        "snapshot": "快照",
+        "old_beta": "远古 Beta",
+        "old_alpha": "远古 Alpha",
+    }
     for version in manifest.versions:
-        choices.append(Choice(
-            title=f"{version.id:<24}{labels.get(version.type, version.type):<10}{version.release_time[:10]}",
-            value=version.id,
-        ))
-    answer = ask(questionary.select(
-        "要装哪个版本？",
-        choices=choices,
-        use_search_filter=True,
-        use_jk_keys=False,
-        instruction="输入关键字过滤，↑↓ 选择，回车确认",
-        qmark="›",
-        style=style(),
-    ), ui)
+        choices.append(
+            Choice(
+                title=f"{version.id:<24}{labels.get(version.type, version.type):<10}{version.release_time[:10]}",
+                value=version.id,
+            )
+        )
+    answer = ask(
+        questionary.select(
+            "要装哪个版本？",
+            choices=choices,
+            use_search_filter=True,
+            use_jk_keys=False,
+            instruction="输入关键字过滤，↑↓ 选择，回车确认",
+            qmark="›",
+            style=style(),
+        ),
+        ui,
+    )
     return manifest.resolve(answer)
 
 
@@ -105,6 +119,7 @@ def _validate_directory(value: str):
     if path.exists() and not path.is_dir():
         return f"{path} 是个文件，不是目录"
     import os
+
     probe = path
     while not probe.exists() and probe.parent != probe:
         probe = probe.parent
@@ -117,13 +132,16 @@ def choose_directory(ui: UI, preset: Optional[Path] = None, hint: bool = True) -
     require()
     if hint:
         ui.note("选 PCL 现有的 .minecraft 可以共用库和资源；想单独放一份就新建目录。")
-    answer = ask(questionary.path(
-        "安装目录",
-        default=str(preset or default_game_dir()),
-        validate=_validate_directory,
-        qmark="›",
-        style=style(),
-    ), ui)
+    answer = ask(
+        questionary.path(
+            "安装目录",
+            default=str(preset or default_game_dir()),
+            validate=_validate_directory,
+            qmark="›",
+            style=style(),
+        ),
+        ui,
+    )
     return Path(answer).expanduser().resolve()
 
 
@@ -132,7 +150,9 @@ def ask_assets(ui: UI, asset_bytes: int) -> bool:
 
     if asset_bytes <= 0:
         return True
-    return confirm(ui, f"下载资源文件？（音效、语言等，约 {human_size(asset_bytes)}）", default=True)
+    return confirm(
+        ui, f"下载资源文件？（音效、语言等，约 {human_size(asset_bytes)}）", default=True
+    )
 
 
 def ask_jobs(ui: UI) -> int:
@@ -152,11 +172,19 @@ def choose_installed(ui: UI, versions: list, message: str = "选择版本"):
     require()
     if not versions:
         raise Cancelled
-    labels = {"fabric": "Fabric", "quilt": "Quilt", "forge": "Forge", "neoforge": "NeoForge", "vanilla": "原版"}
+    labels = {
+        "fabric": "Fabric",
+        "quilt": "Quilt",
+        "forge": "Forge",
+        "neoforge": "NeoForge",
+        "vanilla": "原版",
+    }
     choices = [
-        Choice(title=f"{version.id:<34}{labels.get(version.loader, version.loader):<9}"
-                    f"Java {version.java_major or '?':<4}",
-               value=version.id)
+        Choice(
+            title=f"{version.id:<34}{labels.get(version.loader, version.loader):<9}"
+            f"Java {version.java_major or '?':<4}",
+            value=version.id,
+        )
         for version in versions
     ]
     return select(ui, message, choices)

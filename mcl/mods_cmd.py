@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 from typing import Optional
 
 from . import curseforge, modrinth, prompts
@@ -53,9 +52,16 @@ def _print_mods(ui: UI, cfg: Config, version_id: str) -> None:
         ui.warn(f"重复的模组 {mod_id}：{', '.join(files)}（游戏里可能冲突）")
 
 
-def _install_project(ui: UI, cfg: Config, version_id: str, reference: str,
-                     loader: str, game_version: str, interactive: bool,
-                     install_deps: bool = True) -> int:
+def _install_project(
+    ui: UI,
+    cfg: Config,
+    version_id: str,
+    reference: str,
+    loader: str,
+    game_version: str,
+    interactive: bool,
+    install_deps: bool = True,
+) -> int:
     source = cfg.source
     project = modrinth.get_project(reference, source)
     title = project.get("title", reference)
@@ -91,13 +97,17 @@ def _install_project(ui: UI, cfg: Config, version_id: str, reference: str,
         if dependency.get("version_id"):
             dep_version = modrinth.get_version(dependency["version_id"], source)
         elif dependency.get("project_id"):
-            dep_version = modrinth.latest_version(dependency["project_id"], loader, game_version, source)
+            dep_version = modrinth.latest_version(
+                dependency["project_id"], loader, game_version, source
+            )
         if dep_version is None:
             continue
         file_info = modrinth.primary_file(dep_version) or {}
         filename = file_info.get("filename")
-        if filename and ((cfg.mods_path(version_id) / filename).exists()
-                         or (cfg.mods_path(version_id) / (filename + ".disabled")).exists()):
+        if filename and (
+            (cfg.mods_path(version_id) / filename).exists()
+            or (cfg.mods_path(version_id) / (filename + ".disabled")).exists()
+        ):
             continue
         try:
             dep_project = modrinth.get_project(dependency["project_id"], source)
@@ -116,19 +126,25 @@ def _install_project(ui: UI, cfg: Config, version_id: str, reference: str,
     return 0
 
 
-def _install_curseforge(ui: UI, cfg: Config, version_id: str, reference: str,
-                        loader: str, game_version: str, interactive: bool) -> int:
+def _install_curseforge(
+    ui: UI,
+    cfg: Config,
+    version_id: str,
+    reference: str,
+    loader: str,
+    game_version: str,
+    interactive: bool,
+) -> int:
     key = curseforge.require_key(cfg)
     try:
         mod_id = int(reference)
     except ValueError:
-        raise VersionError(f"CurseForge 需要数字 mod id，收到的是 {reference}")
+        raise VersionError(f"CurseForge 需要数字 mod id，收到的是 {reference}") from None
 
     file = curseforge.latest_file(mod_id, loader, game_version, key=key)
     if file is None:
         ui.error(f"CurseForge 上没有适配 {game_version} / {loader} 的文件")
         return 1
-    name = curseforge.primary_file_name(file)
     if interactive:
         ui.note(f"{curseforge.describe(file)}")
         if not prompts.confirm(ui, "下载并装进 mods 目录？"):
@@ -160,12 +176,10 @@ def run(args, ui: UI, cfg: Config) -> int:
     loader, game_version = _version_context(cfg, version_id)
     if loader == "vanilla":
         runner = args.loader or ""
-        if runner not in ("fabric", "quilt", "forge", "neoforge"):
-            if not args.loader:
-                raise VersionError(
-                    f"{version_id} 是原版，装模组得先套加载器："
-                    f"mcl loaders fabric {game_version}"
-                )
+        if runner not in ("fabric", "quilt", "forge", "neoforge") and not args.loader:
+            raise VersionError(
+                f"{version_id} 是原版，装模组得先套加载器：mcl loaders fabric {game_version}"
+            )
         loader = args.loader
 
     provider = getattr(args, "provider", None) or "modrinth"
@@ -175,11 +189,13 @@ def run(args, ui: UI, cfg: Config) -> int:
         if not query:
             raise VersionError("搜索要给关键词：mods search <关键词>")
         if provider == "curseforge":
-            hits = curseforge.search(query, loader=loader, game_version=game_version,
-                                     limit=10, config=cfg)
+            hits = curseforge.search(
+                query, loader=loader, game_version=game_version, limit=10, config=cfg
+            )
         else:
-            hits = modrinth.search(query, loader=loader, game_version=game_version, limit=10,
-                                   source=cfg.source)
+            hits = modrinth.search(
+                query, loader=loader, game_version=game_version, limit=10, source=cfg.source
+            )
         if not hits:
             ui.warn("没搜到结果，换个关键词？")
             return 0
@@ -189,23 +205,30 @@ def run(args, ui: UI, cfg: Config) -> int:
             ui.note(hit.description[:80])
         if not interactive:
             return 0
-        choices = [prompts.Choice(title=f"{hit.title}  ({hit.slug})", value=hit.slug) for hit in hits]
+        choices = [
+            prompts.Choice(title=f"{hit.title}  ({hit.slug})", value=hit.slug) for hit in hits
+        ]
         choices.append(prompts.Separator("────────"))
         choices.append(prompts.Choice(title="返回", value=None))
         picked = prompts.select(ui, "装哪个？", choices)
         if not picked:
             return 0
         if provider == "curseforge":
-            return _install_curseforge(ui, cfg, version_id, picked, loader, game_version, interactive)
+            return _install_curseforge(
+                ui, cfg, version_id, picked, loader, game_version, interactive
+            )
         return _install_project(ui, cfg, version_id, picked, loader, game_version, interactive)
 
     if args.action == "install":
         if not args.project:
             raise VersionError("要给 mod id 或 slug，例如 mods install sodium")
         if provider == "curseforge":
-            return _install_curseforge(ui, cfg, version_id, args.project, loader,
-                                       game_version, interactive)
-        return _install_project(ui, cfg, version_id, args.project, loader, game_version, interactive)
+            return _install_curseforge(
+                ui, cfg, version_id, args.project, loader, game_version, interactive
+            )
+        return _install_project(
+            ui, cfg, version_id, args.project, loader, game_version, interactive
+        )
 
     if args.action == "toggle":
         matches = find(cfg.mods_path(version_id), args.project)
@@ -214,8 +237,12 @@ def run(args, ui: UI, cfg: Config) -> int:
             return 1
         target = matches[0] if len(matches) == 1 else None
         if target is None:
-            choices = [prompts.Choice(title=f"{'启用' if mod.enabled else '禁用'}  {mod.name}", value=mod.name)
-                       for mod in matches]
+            choices = [
+                prompts.Choice(
+                    title=f"{'启用' if mod.enabled else '禁用'}  {mod.name}", value=mod.name
+                )
+                for mod in matches
+            ]
             name = prompts.select(ui, "切换哪个？", choices)
             target = next(mod for mod in matches if mod.name == name)
         destination = set_enabled(target, not target.enabled)

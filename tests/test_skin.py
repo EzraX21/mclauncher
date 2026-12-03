@@ -13,16 +13,22 @@ from mcl.config import Config
 
 
 def chunk(kind: bytes, payload: bytes) -> bytes:
-    return (struct.pack(">I", len(payload)) + kind + payload
-            + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF))
+    return (
+        struct.pack(">I", len(payload))
+        + kind
+        + payload
+        + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF)
+    )
 
 
 def make_png(width: int, height: int) -> bytes:
     raw = b"".join(b"\x00" + b"\xff\x00\x00\xff" * width for _ in range(height))
-    return (skin.PNG_SIGNATURE
-            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(raw))
-            + chunk(b"IEND", b""))
+    return (
+        skin.PNG_SIGNATURE
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw))
+        + chunk(b"IEND", b"")
+    )
 
 
 class SkinTests(unittest.TestCase):
@@ -89,7 +95,9 @@ class SkinTests(unittest.TestCase):
     def test_disabled_does_not_apply(self):
         self.cfg.custom_skin = False
         self.assertIsNone(skin.apply(self.cfg, "1.20.1"))
-        self.assertFalse((self.game / "versions" / "1.20.1" / "resourcepacks" / skin.PACK_NAME).exists())
+        self.assertFalse(
+            (self.game / "versions" / "1.20.1" / "resourcepacks" / skin.PACK_NAME).exists()
+        )
 
 
 if __name__ == "__main__":

@@ -9,9 +9,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
+from . import sources
 from .manifest import fetch_json
 from .net import DownloadTask, ProgressSink, run_tasks
-from . import sources
 from .rules import dedupe, is_allowed, os_arch, os_name
 
 ASSET_BASE = "https://resources.download.minecraft.net"
@@ -82,27 +82,33 @@ def _library_tasks(library: dict, root: Path, features: dict, source: str) -> li
 
     artifact = downloads.get("artifact")
     if artifact:
-        tasks.append(_task(
-            artifact["url"],
-            root / "libraries" / artifact["path"],
-            artifact.get("sha1"),
-            artifact.get("size"),
-            sources.library_candidates(artifact["url"], source),
-        ))
+        tasks.append(
+            _task(
+                artifact["url"],
+                root / "libraries" / artifact["path"],
+                artifact.get("sha1"),
+                artifact.get("size"),
+                sources.library_candidates(artifact["url"], source),
+            )
+        )
 
     # 旧格式（1.5 及更早）：natives 放在 classifiers 里
     classifier = (library.get("natives") or {}).get(os_name())
     if classifier:
-        classifier = classifier.replace("${arch}", "64" if os_arch() in ("x86_64", "arm64") else "32")
+        classifier = classifier.replace(
+            "${arch}", "64" if os_arch() in ("x86_64", "arm64") else "32"
+        )
         entry = (downloads.get("classifiers") or {}).get(classifier)
         if entry:
-            tasks.append(_task(
-                entry["url"],
-                root / "libraries" / entry["path"],
-                entry.get("sha1"),
-                entry.get("size"),
-                sources.library_candidates(entry["url"], source),
-            ))
+            tasks.append(
+                _task(
+                    entry["url"],
+                    root / "libraries" / entry["path"],
+                    entry.get("sha1"),
+                    entry.get("size"),
+                    sources.library_candidates(entry["url"], source),
+                )
+            )
     return tasks
 
 
@@ -125,13 +131,15 @@ def build_plan(
         raise PlanError(f"版本 {version_id} 的元数据里没有 client 下载项")
 
     plan = Plan(version_id=version_id, root=root, version_json=version_json)
-    plan.version_tasks.append(_task(
-        client["url"],
-        root / "versions" / version_id / f"{version_id}.jar",
-        client.get("sha1"),
-        client.get("size"),
-        sources.meta_candidates(client["url"], source),
-    ))
+    plan.version_tasks.append(
+        _task(
+            client["url"],
+            root / "versions" / version_id / f"{version_id}.jar",
+            client.get("sha1"),
+            client.get("size"),
+            sources.meta_candidates(client["url"], source),
+        )
+    )
 
     for library in version_json.get("libraries", []):
         if is_allowed(library, features, system):
@@ -139,13 +147,15 @@ def build_plan(
 
     log_config = ((version_json.get("logging") or {}).get("client") or {}).get("file")
     if log_config:
-        plan.version_tasks.append(_task(
-            log_config["url"],
-            root / "assets" / "log_configs" / log_config["id"],
-            log_config.get("sha1"),
-            log_config.get("size"),
-            sources.meta_candidates(log_config["url"], source),
-        ))
+        plan.version_tasks.append(
+            _task(
+                log_config["url"],
+                root / "assets" / "log_configs" / log_config["id"],
+                log_config.get("sha1"),
+                log_config.get("size"),
+                sources.meta_candidates(log_config["url"], source),
+            )
+        )
 
     plan.version_tasks = dedupe(plan.version_tasks)
 
@@ -160,13 +170,15 @@ def build_plan(
             digest = obj["hash"]
             destination = root / "assets" / "objects" / digest[:2] / digest
             url = f"{ASSET_BASE}/{digest[:2]}/{digest}"
-            tasks.append(_task(
-                url,
-                destination,
-                digest,
-                obj.get("size"),
-                sources.asset_candidates(url, source),
-            ))
+            tasks.append(
+                _task(
+                    url,
+                    destination,
+                    digest,
+                    obj.get("size"),
+                    sources.asset_candidates(url, source),
+                )
+            )
             if virtual:
                 plan.legacy_mapping.append((name, destination))
         plan.asset_tasks = dedupe(tasks)
@@ -181,7 +193,11 @@ def _write_json(path: Path, payload: dict) -> None:
 
 def _materialize(mapping: list[tuple[str, Path]], index: dict, index_id: str, root: Path) -> int:
     """把 pre-1.6 的虚拟资源铺到游戏会去找的位置（硬链接，省空间）。"""
-    base = root / "resources" if index.get("map_to_resources") else root / "assets" / "virtual" / index_id
+    base = (
+        root / "resources"
+        if index.get("map_to_resources")
+        else root / "assets" / "virtual" / index_id
+    )
     made = 0
     for name, source in mapping:
         destination = base / name
@@ -212,16 +228,21 @@ def execute(
     _write_json(version_dir / f"{plan.version_id}.json", plan.version_json)
     note(f"版本描述：versions/{plan.version_id}/{plan.version_id}.json")
 
-    phases: list[tuple[str, list[DownloadTask], int]] = [("版本文件", plan.version_tasks, plan.version_bytes)]
+    phases: list[tuple[str, list[DownloadTask], int]] = [
+        ("版本文件", plan.version_tasks, plan.version_bytes)
+    ]
     if plan.asset_index is not None and plan.asset_index_id is not None:
-        _write_json(plan.root / "assets" / "indexes" / f"{plan.asset_index_id}.json", plan.asset_index)
+        _write_json(
+            plan.root / "assets" / "indexes" / f"{plan.asset_index_id}.json", plan.asset_index
+        )
         note(f"资源索引：assets/indexes/{plan.asset_index_id}.json")
         phases.append(("资源文件", plan.asset_tasks, plan.asset_bytes))
 
     for label, tasks, total_bytes in phases:
         sink = on_phase(label, len(tasks), total_bytes) if on_phase else None
-        batch = run_tasks(tasks, jobs=jobs, retries=retries, force=force, progress=sink,
-                          cancel=cancel)
+        batch = run_tasks(
+            tasks, jobs=jobs, retries=retries, force=force, progress=sink, cancel=cancel
+        )
         result.downloaded_files += batch.downloaded_files
         result.downloaded_bytes += batch.downloaded_bytes
         result.skipped_files += batch.skipped_files
@@ -232,7 +253,9 @@ def execute(
             break
 
     if plan.asset_index is not None and plan.legacy_mapping:
-        made = _materialize(plan.legacy_mapping, plan.asset_index, plan.asset_index_id or "", plan.root)
+        made = _materialize(
+            plan.legacy_mapping, plan.asset_index, plan.asset_index_id or "", plan.root
+        )
         if made:
             note(f"老版本资源已铺开 {made} 个文件")
 

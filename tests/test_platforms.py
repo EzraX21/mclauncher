@@ -12,25 +12,32 @@ from mcl import platforms
 
 class PlatformTests(unittest.TestCase):
     def test_windows_config_dir(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch.object(sys, "platform", "win32"), \
-                    mock.patch.dict(os.environ, {"APPDATA": tmp, "LOCALAPPDATA": tmp}):
-                self.assertEqual(platforms.config_dir(), Path(tmp) / "mcl")
-                self.assertEqual(platforms.cache_dir(), Path(tmp) / "mcl" / "cache")
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(sys, "platform", "win32"),
+            mock.patch.dict(os.environ, {"APPDATA": tmp, "LOCALAPPDATA": tmp}),
+        ):
+            self.assertEqual(platforms.config_dir(), Path(tmp) / "mcl")
+            self.assertEqual(platforms.cache_dir(), Path(tmp) / "mcl" / "cache")
 
     def test_linux_xdg(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch.object(sys, "platform", "linux"), \
-                    mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": tmp, "XDG_CACHE_HOME": tmp}):
-                self.assertEqual(platforms.config_dir(), Path(tmp) / "mcl")
-                self.assertEqual(platforms.cache_dir(), Path(tmp) / "mcl")
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(sys, "platform", "linux"),
+            mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": tmp, "XDG_CACHE_HOME": tmp}),
+        ):
+            self.assertEqual(platforms.config_dir(), Path(tmp) / "mcl")
+            self.assertEqual(platforms.cache_dir(), Path(tmp) / "mcl")
 
     def test_macos(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch.object(sys, "platform", "darwin"), \
-                    mock.patch("pathlib.Path.home", return_value=Path(tmp)):
-                self.assertEqual(platforms.config_dir(),
-                                 Path(tmp) / "Library" / "Application Support" / "mcl")
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(sys, "platform", "darwin"),
+            mock.patch("pathlib.Path.home", return_value=Path(tmp)),
+        ):
+            self.assertEqual(
+                platforms.config_dir(), Path(tmp) / "Library" / "Application Support" / "mcl"
+            )
 
     def test_system_name(self):
         with mock.patch.object(sys, "platform", "linux"):

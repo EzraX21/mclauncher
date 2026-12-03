@@ -25,14 +25,21 @@ FAKE_MANIFEST = {
 def make_version(root: Path):
     directory = root / "versions" / "1.20.1"
     directory.mkdir(parents=True)
-    (directory / "1.20.1.json").write_text(json.dumps({
-        "id": "1.20.1",
-        "type": "release",
-        "mainClass": "net.minecraft.client.main.Main",
-        "javaVersion": {"majorVersion": 17},
-        "assets": "5",
-        "downloads": {"client": {"url": "https://example/client.jar", "sha1": "a", "size": 1}},
-    }), encoding="utf-8")
+    (directory / "1.20.1.json").write_text(
+        json.dumps(
+            {
+                "id": "1.20.1",
+                "type": "release",
+                "mainClass": "net.minecraft.client.main.Main",
+                "javaVersion": {"majorVersion": 17},
+                "assets": "5",
+                "downloads": {
+                    "client": {"url": "https://example/client.jar", "sha1": "a", "size": 1}
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
     (directory / "1.20.1.jar").write_bytes(b"jar")
 
 
@@ -46,8 +53,11 @@ class TuiTests(unittest.IsolatedAsyncioTestCase):
                 make_version(root)
                 cfg = Config(game_dir=str(root), memory_mb=2048)
                 app = MclauncherApp(cfg)
-                with mock.patch.object(Manifest, "load",
-                                       classmethod(lambda cls, source="official": Manifest(FAKE_MANIFEST))):
+                with mock.patch.object(
+                    Manifest,
+                    "load",
+                    classmethod(lambda cls, source="official": Manifest(FAKE_MANIFEST)),
+                ):
                     async with app.run_test(size=(120, 40)) as pilot:
                         await pilot.pause()
                         self.assertEqual(app.query_one("#versions-table").row_count, 1)
@@ -104,8 +114,10 @@ class LoaderDialogTests(unittest.IsolatedAsyncioTestCase):
             try:
                 cfg = Config(game_dir=str(Path(tmp) / "game"))
                 app = MclauncherApp(cfg)
-                versions = [loaders.LoaderVersion("47.2.0", True, True),
-                            loaders.LoaderVersion("47.1.0", True, False)]
+                versions = [
+                    loaders.LoaderVersion("47.2.0", True, True),
+                    loaders.LoaderVersion("47.1.0", True, False),
+                ]
                 with mock.patch.object(loaders, "list_versions", return_value=versions):
                     async with app.run_test(size=(120, 40)) as pilot:
                         screen = LoaderScreen("1.20.1")
@@ -141,9 +153,14 @@ class CancelButtonTests(unittest.IsolatedAsyncioTestCase):
 
                 def fake_plan(*_args, **_kwargs):
                     return SimpleNamespace(
-                        total_files=3, total_bytes=100, root=Path(tmp) / "game",
-                        version_id="1.20.1", version_json={"type": "release", "releaseTime": ""},
-                        version_tasks=[], asset_tasks=[], java_major=17,
+                        total_files=3,
+                        total_bytes=100,
+                        root=Path(tmp) / "game",
+                        version_id="1.20.1",
+                        version_json={"type": "release", "releaseTime": ""},
+                        version_tasks=[],
+                        asset_tasks=[],
+                        java_major=17,
                     )
 
                 def fake_execute(_plan, **kwargs):
@@ -154,10 +171,15 @@ class CancelButtonTests(unittest.IsolatedAsyncioTestCase):
                         time.sleep(0.01)
                     return InstallResult()
 
-                with mock.patch.object(Manifest, "load",
-                                       classmethod(lambda cls, source="official": Manifest(FAKE_MANIFEST))), \
-                        mock.patch.object(install_pane, "build_plan", fake_plan), \
-                        mock.patch.object(install_pane, "execute", fake_execute):
+                with (
+                    mock.patch.object(
+                        Manifest,
+                        "load",
+                        classmethod(lambda cls, source="official": Manifest(FAKE_MANIFEST)),
+                    ),
+                    mock.patch.object(install_pane, "build_plan", fake_plan),
+                    mock.patch.object(install_pane, "execute", fake_execute),
+                ):
                     async with app.run_test(size=(120, 30)) as pilot:
                         app.query_one(TabbedContent).active = "tab-install"
                         await pilot.pause()
@@ -183,8 +205,11 @@ class CurseForgeKeyTests(unittest.IsolatedAsyncioTestCase):
             try:
                 cfg = Config(game_dir=str(Path(tmp) / "game"))
                 app = MclauncherApp(cfg)
-                with mock.patch.object(Manifest, "load",
-                                       classmethod(lambda cls, source="official": Manifest(FAKE_MANIFEST))):
+                with mock.patch.object(
+                    Manifest,
+                    "load",
+                    classmethod(lambda cls, source="official": Manifest(FAKE_MANIFEST)),
+                ):
                     async with app.run_test(size=(120, 40)) as pilot:
                         await pilot.pause()
                         app.query_one(TabbedContent).active = "tab-settings"
@@ -213,8 +238,11 @@ class ModsPaneTests(unittest.IsolatedAsyncioTestCase):
                 root = Path(tmp) / "game"
                 make_version(root)
                 app = MclauncherApp(Config(game_dir=str(root), download_source="official"))
-                with mock.patch.object(Manifest, "load",
-                                       classmethod(lambda cls, source="official": Manifest(FAKE_MANIFEST))):
+                with mock.patch.object(
+                    Manifest,
+                    "load",
+                    classmethod(lambda cls, source="official": Manifest(FAKE_MANIFEST)),
+                ):
                     async with app.run_test(size=(120, 40)) as pilot:
                         await pilot.pause()
                         app.query_one(TabbedContent).active = "tab-mods"

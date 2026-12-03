@@ -63,8 +63,7 @@ class WebuiTests(unittest.TestCase):
     def test_state(self):
         data = get_json(self.url + "api/state")
         self.assertIn("version", data)
-        self.assertEqual(data["config"]["game_dir"],
-                         str((Path(self.tmp.name) / "game").resolve()))
+        self.assertEqual(data["config"]["game_dir"], str((Path(self.tmp.name) / "game").resolve()))
         self.assertEqual(data["config"]["memory_mb"], 2048)
         self.assertEqual(data["versions"], [])
 
@@ -79,10 +78,13 @@ class WebuiTests(unittest.TestCase):
         self.assertEqual(data["config"]["ms_client_id"], "7808d7d9-test")
 
     def test_custom_download_source(self):
-        data = post_json(self.url + "api/config", {
-            "download_source": "custom",
-            "mirror_url": "https://mirror.example.com/",
-        })
+        data = post_json(
+            self.url + "api/config",
+            {
+                "download_source": "custom",
+                "mirror_url": "https://mirror.example.com/",
+            },
+        )
         self.assertEqual(data["config"]["download_source"], "custom")
         self.assertEqual(data["config"]["mirror_url"], "https://mirror.example.com")
 
@@ -94,9 +96,14 @@ class WebuiTests(unittest.TestCase):
         self.assertEqual(Config.load().theme, "system")
 
     def test_skin_upload_and_remove(self):
-        data = post_bytes(self.url + "api/skin", make_png(64, 64), {
-            "Content-Type": "image/png", "X-Skin-Model": "slim",
-        })
+        data = post_bytes(
+            self.url + "api/skin",
+            make_png(64, 64),
+            {
+                "Content-Type": "image/png",
+                "X-Skin-Model": "slim",
+            },
+        )
         self.assertTrue(data["config"]["custom_skin"])
         self.assertEqual(data["config"]["skin_model"], "slim")
         self.assertTrue(data["config"]["skin_preview"].startswith("data:image/png;base64,"))
@@ -105,10 +112,17 @@ class WebuiTests(unittest.TestCase):
         self.assertEqual(data["config"]["skin_preview"], "")
 
     def test_version_options(self):
-        data = post_json(self.url + "api/version/options", {
-            "id": "1.20.1", "memory_mb": 8192, "width": 1280, "height": 720,
-            "jvm_args": "-XX:+UseG1GC", "game_args": "--fullscreen",
-        })
+        data = post_json(
+            self.url + "api/version/options",
+            {
+                "id": "1.20.1",
+                "memory_mb": 8192,
+                "width": 1280,
+                "height": 720,
+                "jvm_args": "-XX:+UseG1GC",
+                "game_args": "--fullscreen",
+            },
+        )
         self.assertEqual(data["options"]["memory_mb"], 8192)
         self.assertEqual(data["options"]["jvm_args"], "-XX:+UseG1GC")
         got = get_json(self.url + "api/version/options?id=1.20.1")
@@ -128,26 +142,46 @@ class WebuiTests(unittest.TestCase):
         root = Path(self.tmp.name) / "game"
         version_dir = root / "versions" / "1.20.1"
         version_dir.mkdir(parents=True)
-        (version_dir / "1.20.1.json").write_text(json.dumps({
-            "id": "1.20.1", "type": "release", "mainClass": "x",
-            "javaVersion": {"majorVersion": 17},
-            "downloads": {"client": {"url": "u", "sha1": "a", "size": 1}},
-        }))
+        (version_dir / "1.20.1.json").write_text(
+            json.dumps(
+                {
+                    "id": "1.20.1",
+                    "type": "release",
+                    "mainClass": "x",
+                    "javaVersion": {"majorVersion": 17},
+                    "downloads": {"client": {"url": "u", "sha1": "a", "size": 1}},
+                }
+            )
+        )
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as archive:
-            archive.writestr("modrinth.index.json", json.dumps({
-                "formatVersion": 1, "game": "minecraft", "versionId": "1.0",
-                "name": "Upload Test", "dependencies": {"minecraft": "1.20.1"},
-                "files": [],
-            }))
+            archive.writestr(
+                "modrinth.index.json",
+                json.dumps(
+                    {
+                        "formatVersion": 1,
+                        "game": "minecraft",
+                        "versionId": "1.0",
+                        "name": "Upload Test",
+                        "dependencies": {"minecraft": "1.20.1"},
+                        "files": [],
+                    }
+                ),
+            )
             archive.writestr("overrides/config/upload.txt", "hello")
-        task = post_bytes(self.url + "api/modpack/install", buffer.getvalue(), {
-            "Content-Type": "application/octet-stream",
-            "X-Filename": "pack.mrpack",
-            "X-Pack-Name": "UploadTest",
-        })
+        task = post_bytes(
+            self.url + "api/modpack/install",
+            buffer.getvalue(),
+            {
+                "Content-Type": "application/octet-stream",
+                "X-Filename": "pack.mrpack",
+                "X-Pack-Name": "UploadTest",
+            },
+        )
         for _ in range(50):
-            with urllib.request.urlopen(self.url + f"api/task/{task['id']}", timeout=10) as response:
+            with urllib.request.urlopen(
+                self.url + f"api/task/{task['id']}", timeout=10
+            ) as response:
                 task = json.loads(response.read().decode("utf-8"))
             if task["state"] != "running":
                 break
@@ -166,7 +200,8 @@ class WebuiTests(unittest.TestCase):
         version_dir = Path(self.tmp.name) / "game" / "versions" / version_id
         version_dir.mkdir(parents=True)
         (version_dir / f"{version_id}.json").write_text(
-            json.dumps({"id": version_id, "type": "release"}), encoding="utf-8")
+            json.dumps({"id": version_id, "type": "release"}), encoding="utf-8"
+        )
         return version_dir
 
     def test_servers_empty_list(self):
@@ -175,14 +210,20 @@ class WebuiTests(unittest.TestCase):
         self.assertEqual(data["servers"], [])
         self.assertEqual(data["version"], "1.20.1")
         # 版本隔离开着：游戏读的就是 versions/<id>/servers.dat（Windows 用反斜杠）
-        self.assertTrue(data["path"].replace("\\", "/").endswith("/versions/1.20.1/servers.dat"),
-                        data["path"])
+        self.assertTrue(
+            data["path"].replace("\\", "/").endswith("/versions/1.20.1/servers.dat"), data["path"]
+        )
 
     def test_servers_add_and_remove(self):
         self.make_version()
-        data = post_json(self.url + "api/servers/add", {
-            "version": "1.20.1", "name": "Hypixel", "ip": "mc.hypixel.net",
-        })
+        data = post_json(
+            self.url + "api/servers/add",
+            {
+                "version": "1.20.1",
+                "name": "Hypixel",
+                "ip": "mc.hypixel.net",
+            },
+        )
         self.assertEqual(len(data["servers"]), 1)
         self.assertEqual(data["servers"][0]["host"], "mc.hypixel.net")
         self.assertEqual(data["servers"][0]["port"], 25565)
@@ -192,9 +233,14 @@ class WebuiTests(unittest.TestCase):
     def test_servers_add_rejects_bad_port(self):
         self.make_version()
         with self.assertRaises(urllib.error.HTTPError) as ctx:
-            post_json(self.url + "api/servers/add", {
-                "version": "1.20.1", "name": "X", "ip": "example.com:99999",
-            })
+            post_json(
+                self.url + "api/servers/add",
+                {
+                    "version": "1.20.1",
+                    "name": "X",
+                    "ip": "example.com:99999",
+                },
+            )
         self.assertEqual(ctx.exception.code, 400)
 
     def test_servers_join_unknown_index(self):
@@ -225,7 +271,9 @@ class WebuiTests(unittest.TestCase):
 
     def test_version_rename(self):
         self.make_version()
-        data = post_json(self.url + "api/versions/rename", {"id": "1.20.1", "new_id": "原版 1.20.1"})
+        data = post_json(
+            self.url + "api/versions/rename", {"id": "1.20.1", "new_id": "原版 1.20.1"}
+        )
         self.assertTrue(data["ok"])
         self.assertEqual([item["id"] for item in data["versions"]], ["原版 1.20.1"])
         root = Path(self.tmp.name) / "game" / "versions"
@@ -258,7 +306,6 @@ class WebuiTests(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as ctx:
             post_json(self.url + "api/versions/open", {"id": "nope"})
         self.assertEqual(ctx.exception.code, 400)
-
 
     def test_modpack_export(self):
         version_dir = self.make_version()
@@ -319,7 +366,6 @@ class WebuiTests(unittest.TestCase):
         self.assertTrue(popen.called)
         self.assertTrue(data["path"].endswith("/config.json") or Path(data["path"]).name != "")
 
-
     # ------------------------------------------------------------ Java
     def fake_java(self, major: int = 17) -> Path:
         """造一个能被 java.probe() 跑起来的假 java。
@@ -328,12 +374,16 @@ class WebuiTests(unittest.TestCase):
         """
         if os.name == "nt":
             path = Path(self.tmp.name) / f"java{major}.bat"
-            path.write_text(f'@echo off\r\necho openjdk version "{major}.0.9" 2023-10-17 1>&2\r\n',
-                            encoding="utf-8")
+            path.write_text(
+                f'@echo off\r\necho openjdk version "{major}.0.9" 2023-10-17 1>&2\r\n',
+                encoding="utf-8",
+            )
         else:
             path = Path(self.tmp.name) / f"java{major}"
-            path.write_text(f'#!/bin/sh\necho \'openjdk version "{major}.0.9" 2023-10-17\' >&2\n',
-                            encoding="utf-8")
+            path.write_text(
+                f"#!/bin/sh\necho 'openjdk version \"{major}.0.9\" 2023-10-17' >&2\n",
+                encoding="utf-8",
+            )
             path.chmod(0o755)
         return path
 
@@ -373,7 +423,6 @@ class WebuiTests(unittest.TestCase):
             post_json(self.url + "api/java/install", {"major": 7})
         self.assertEqual(ctx.exception.code, 400)
 
-
     # ------------------------------------------------------------ 数据包
     def make_world(self, name="新世界") -> Path:
         saves = Path(self.tmp.name) / "game" / "versions" / "1.20.1" / "saves" / name
@@ -397,28 +446,40 @@ class WebuiTests(unittest.TestCase):
         self.make_version()
         world = self.make_world()
         (world / "datapacks" / "terralith.zip").write_bytes(b"zip")
-        data = get_json(self.url + "api/resources?kind=datapack&version=1.20.1&world="
-                        + urllib.parse.quote("新世界"))
+        data = get_json(
+            self.url
+            + "api/resources?kind=datapack&version=1.20.1&world="
+            + urllib.parse.quote("新世界")
+        )
         self.assertEqual([item["name"] for item in data["files"]], ["terralith.zip"])
 
     def test_datapack_remove(self):
         self.make_version()
         world = self.make_world()
         (world / "datapacks" / "x.zip").write_bytes(b"zip")
-        data = post_json(self.url + "api/resources/delete", {
-            "kind": "datapack", "version": "1.20.1", "world": "新世界", "name": "x.zip",
-        })
+        data = post_json(
+            self.url + "api/resources/delete",
+            {
+                "kind": "datapack",
+                "version": "1.20.1",
+                "world": "新世界",
+                "name": "x.zip",
+            },
+        )
         self.assertTrue(data["ok"])
         self.assertFalse((world / "datapacks" / "x.zip").exists())
-
 
     # ------------------------------------------------------------ 检查更新
     def test_update_available(self):
         from unittest import mock
 
         payload = {
-            "current": "3.0.0", "latest": "v9.9.9", "update_available": True,
-            "page": "https://example/releases", "published": "", "prerelease": False,
+            "current": "3.0.0",
+            "latest": "v9.9.9",
+            "update_available": True,
+            "page": "https://example/releases",
+            "published": "",
+            "prerelease": False,
             "assets": [{"name": "setup.exe", "size": 1, "url": "https://example/x"}],
         }
         with mock.patch("mcl.webui.update.check", return_value=payload):
@@ -430,9 +491,15 @@ class WebuiTests(unittest.TestCase):
         from unittest import mock
 
         payload = {
-            "current": "3.0.0", "latest": "v9.9.9", "update_available": True,
-            "page": "https://example/releases", "published": "", "prerelease": False,
-            "name": "v9.9.9", "notes": "", "assets": [],
+            "current": "3.0.0",
+            "latest": "v9.9.9",
+            "update_available": True,
+            "page": "https://example/releases",
+            "published": "",
+            "prerelease": False,
+            "name": "v9.9.9",
+            "notes": "",
+            "assets": [],
         }
         from mcl import webui
 
@@ -453,9 +520,11 @@ class WebuiTests(unittest.TestCase):
 
         from mcl import update
 
-        with mock.patch("mcl.webui.update.check", side_effect=update.UpdateError("连不上 GitHub")):
-            with self.assertRaises(urllib.error.HTTPError) as ctx:
-                get_json(self.url + "api/update")
+        with (
+            mock.patch("mcl.webui.update.check", side_effect=update.UpdateError("连不上 GitHub")),
+            self.assertRaises(urllib.error.HTTPError) as ctx,
+        ):
+            get_json(self.url + "api/update")
         self.assertEqual(ctx.exception.code, 502)
         self.assertIn("连不上", ctx.exception.read().decode("utf-8"))
 

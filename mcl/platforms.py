@@ -54,7 +54,9 @@ def open_in_file_manager(path: Path) -> bool:
         elif system() == "macos":
             subprocess.Popen(["open", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         else:
-            subprocess.Popen(["xdg-open", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.Popen(
+                ["xdg-open", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
         return True
     except OSError:
         return False
@@ -86,6 +88,8 @@ def java_candidates() -> list[Path]:
                 pass
         found.extend(Path("/Library/Java/JavaVirtualMachines").glob("*/Contents/Home/bin/java"))
     else:
-        found.extend(Path("/usr/lib/jvm").glob("*/bin/java") if Path("/usr/lib/jvm").exists() else [])
+        found.extend(
+            Path("/usr/lib/jvm").glob("*/bin/java") if Path("/usr/lib/jvm").exists() else []
+        )
         found.extend([Path("/usr/bin/java"), Path("/usr/local/bin/java")])
     return found

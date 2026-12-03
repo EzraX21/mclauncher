@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import os
@@ -33,6 +34,7 @@ class ServerError(ValueError):
 
 # ---------------------------------------------------------------- 地址
 
+
 def split_address(ip: str) -> tuple[str, int]:
     """把 `host` / `host:port` / `[::1]:port` 拆成 (host, port)。"""
     text = (ip or "").strip()
@@ -43,7 +45,7 @@ def split_address(ip: str) -> tuple[str, int]:
         if end == -1:
             return text, DEFAULT_PORT
         host = text[1:end]
-        rest = text[end + 1:]
+        rest = text[end + 1 :]
         if rest.startswith(":") and rest[1:].isdigit():
             return host, int(rest[1:])
         return host, DEFAULT_PORT
@@ -68,6 +70,7 @@ def _validate_port(port: int) -> int:
 
 
 # ---------------------------------------------------------------- 路径 / 读写
+
 
 def servers_path(cfg: Config, version_id: str) -> Path:
     """只算路径，不建目录（列表时用）。"""
@@ -111,10 +114,8 @@ def _save_root(path: Path, root: dict) -> None:
             stream.write(payload)
         os.replace(tmp_name, path)
     except BaseException:
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(tmp_name)
-        except OSError:
-            pass
         raise
 
 
@@ -171,17 +172,20 @@ def add(cfg: Config, version_id: str, name: str, ip: str) -> dict:
         raise ServerError(f"服务器太多了（上限 {MAX_SERVERS} 个）")
     clean_name = _check_name(name)
     host, port = _check_ip(ip)
-    servers.append({
-        "name": clean_name,
-        "ip": join_address(host, port),
-        "acceptTextures": nbt.NbtByte(1),
-    })
+    servers.append(
+        {
+            "name": clean_name,
+            "ip": join_address(host, port),
+            "acceptTextures": nbt.NbtByte(1),
+        }
+    )
     _save_root(path, root)
     return listing(cfg, version_id)
 
 
-def update(cfg: Config, version_id: str, index: int, name: Optional[str] = None,
-           ip: Optional[str] = None) -> dict:
+def update(
+    cfg: Config, version_id: str, index: int, name: Optional[str] = None, ip: Optional[str] = None
+) -> dict:
     path = servers_path(cfg, version_id)
     root = _read_root(path)
     servers = root["servers"]
@@ -209,6 +213,7 @@ def remove(cfg: Config, version_id: str, index: int) -> dict:
 
 
 # ---------------------------------------------------------------- 状态查询
+
 
 def _varint(value: int) -> bytes:
     if value < 0:
@@ -292,8 +297,14 @@ def _strip_codes(text: str) -> str:
 
 
 def _empty_status(error: str) -> dict:
-    return {"online": False, "error": error, "latency_ms": None,
-            "players": {"online": 0, "max": 0}, "version": "", "motd": ""}
+    return {
+        "online": False,
+        "error": error,
+        "latency_ms": None,
+        "players": {"online": 0, "max": 0},
+        "version": "",
+        "motd": "",
+    }
 
 
 def status(host: str, port: int = DEFAULT_PORT, timeout: float = PING_TIMEOUT) -> dict:
@@ -350,8 +361,9 @@ def status(host: str, port: int = DEFAULT_PORT, timeout: float = PING_TIMEOUT) -
     }
 
 
-def ping_servers(servers: Iterable[dict], timeout: float = PING_TIMEOUT,
-                 workers: int = 8) -> list[dict]:
+def ping_servers(
+    servers: Iterable[dict], timeout: float = PING_TIMEOUT, workers: int = 8
+) -> list[dict]:
     """并发查一批服务器的状态，顺序跟输入一致。"""
     items = list(servers)
     if not items:

@@ -7,7 +7,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Optional
 
 from . import __version__, sources
 from .manifest import fetch_json_any
@@ -49,32 +49,43 @@ def _get(path: str, params: Optional[dict] = None, source: str = "official") -> 
         raise ModrinthError(f"Modrinth 请求失败：{exc}") from exc
 
 
-def search(query: str, loader: Optional[str] = None, game_version: Optional[str] = None,
-           limit: int = 10, source: str = "official",
-           project_type: str = "mod") -> list[ModHit]:
+def search(
+    query: str,
+    loader: Optional[str] = None,
+    game_version: Optional[str] = None,
+    limit: int = 10,
+    source: str = "official",
+    project_type: str = "mod",
+) -> list[ModHit]:
     facets: list[list[str]] = [[f"project_type:{project_type}"]]
     if loader:
         facets.append([f"categories:{loader}"])
     if game_version:
         facets.append([f"versions:{game_version}"])
-    data = _get("/search", {
-        "query": query,
-        "limit": limit,
-        "facets": json.dumps(facets, separators=(",", ":")),
-        "index": "relevance",
-    }, source)
+    data = _get(
+        "/search",
+        {
+            "query": query,
+            "limit": limit,
+            "facets": json.dumps(facets, separators=(",", ":")),
+            "index": "relevance",
+        },
+        source,
+    )
     hits = []
     for item in data.get("hits", []):  # type: ignore[union-attr]
-        hits.append(ModHit(
-            project_id=item["project_id"],
-            slug=item.get("slug", ""),
-            title=item.get("title", ""),
-            description=item.get("description", ""),
-            downloads=item.get("downloads", 0),
-            author=item.get("author", ""),
-            client_side=item.get("client_side", "required"),
-            versions=item.get("versions", []),
-        ))
+        hits.append(
+            ModHit(
+                project_id=item["project_id"],
+                slug=item.get("slug", ""),
+                title=item.get("title", ""),
+                description=item.get("description", ""),
+                downloads=item.get("downloads", 0),
+                author=item.get("author", ""),
+                client_side=item.get("client_side", "required"),
+                versions=item.get("versions", []),
+            )
+        )
     return hits
 
 
@@ -92,9 +103,12 @@ def get_version(version_id: str, source: str = "official") -> dict:
     return data
 
 
-def project_versions(project_id: str, loader: Optional[str] = None,
-                     game_version: Optional[str] = None,
-                     source: str = "official") -> list[dict]:
+def project_versions(
+    project_id: str,
+    loader: Optional[str] = None,
+    game_version: Optional[str] = None,
+    source: str = "official",
+) -> list[dict]:
     params = {}
     if loader:
         params["loaders"] = json.dumps([loader])
@@ -106,9 +120,12 @@ def project_versions(project_id: str, loader: Optional[str] = None,
     return versions
 
 
-def latest_version(project_id: str, loader: Optional[str] = None,
-                   game_version: Optional[str] = None,
-                   source: str = "official") -> Optional[dict]:
+def latest_version(
+    project_id: str,
+    loader: Optional[str] = None,
+    game_version: Optional[str] = None,
+    source: str = "official",
+) -> Optional[dict]:
     versions = project_versions(project_id, loader, game_version, source)
     return versions[0] if versions else None
 
@@ -124,12 +141,14 @@ def primary_file(version: dict) -> Optional[dict]:
 
 
 def required_dependencies(version: dict) -> list[dict]:
-    return [dep for dep in version.get("dependencies", [])
-            if dep.get("dependency_type") == "required" and dep.get("project_id")]
+    return [
+        dep
+        for dep in version.get("dependencies", [])
+        if dep.get("dependency_type") == "required" and dep.get("project_id")
+    ]
 
 
-def download_version(version: dict, directory: Path, source: str = "official",
-                     cancel=None) -> Path:
+def download_version(version: dict, directory: Path, source: str = "official", cancel=None) -> Path:
     file_info = primary_file(version)
     if not file_info:
         raise ModrinthError(f"{version.get('id', '?')} 没有可下载文件")

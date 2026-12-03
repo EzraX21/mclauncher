@@ -33,10 +33,17 @@ class SearchTests(unittest.TestCase):
         self.assertIsNone(curseforge.loader_id("vanilla"))
 
     def test_search_maps_hits(self):
-        payload = {"data": [{
-            "id": 238222, "name": "Just Enough Items", "summary": "View items",
-            "downloadCount": 12345, "authors": [{"name": "mezz"}],
-        }]}
+        payload = {
+            "data": [
+                {
+                    "id": 238222,
+                    "name": "Just Enough Items",
+                    "summary": "View items",
+                    "downloadCount": 12345,
+                    "authors": [{"name": "mezz"}],
+                }
+            ]
+        }
         with mock.patch.object(curseforge, "_get", return_value=payload) as get:
             hits = curseforge.search("jei", loader="forge", game_version="1.20.1", key="k")
         self.assertEqual(len(hits), 1)
@@ -57,12 +64,14 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(file["fileName"], "a.jar")
 
     def test_dependencies_only_required(self):
-        file = {"dependencies": [
-            {"modId": 10, "relationType": 3},
-            {"modId": 11, "relationType": 2},
-            {"modId": 12, "relationType": 3},
-            {},
-        ]}
+        file = {
+            "dependencies": [
+                {"modId": 10, "relationType": 3},
+                {"modId": 11, "relationType": 2},
+                {"modId": 12, "relationType": 3},
+                {},
+            ]
+        }
         self.assertEqual(curseforge.required_dependency_ids(file), [10, 12])
 
     def test_download_url_fallback(self):

@@ -30,7 +30,7 @@ LABELS = {
     "neoforge": "NeoForge",
 }
 
-_CACHE: dict[tuple[str, str], list["LoaderVersion"]] = {}
+_CACHE: dict[tuple[str, str], list[LoaderVersion]] = {}
 
 
 @dataclass(frozen=True)
@@ -72,8 +72,9 @@ def _fetch(url: str, loader: str, source: str) -> dict:
     return fetch_json(url)
 
 
-def list_versions(loader: str, game_version: str, source: str = "official",
-                  refresh: bool = False) -> list[LoaderVersion]:
+def list_versions(
+    loader: str, game_version: str, source: str = "official", refresh: bool = False
+) -> list[LoaderVersion]:
     """列出某个加载器对某游戏版本可用的版本，新的在前。"""
     if loader not in SUPPORTED:
         raise VersionError(f"不支持的加载器：{loader}")
@@ -116,7 +117,7 @@ def _forge(game_version: str, source: str) -> list[LoaderVersion]:
         xml = fetch_text(f"{FORGE_MAVEN}/maven-metadata.xml")
         prefix = f"{game_version}-"
         versions = [
-            entry[len(prefix):]
+            entry[len(prefix) :]
             for entry in re.findall(r"<version>([^<]+)</version>", xml)
             if entry.startswith(prefix)
         ]
@@ -149,8 +150,11 @@ def _neoforge(game_version: str) -> list[LoaderVersion]:
     if neoforge_is_legacy(game_version):
         entries = fetch_json(NEOFORGE_LEGACY_API).get("versions", [])
         prefix = f"{game_version}-"
-        return [LoaderVersion(str(entry)[len(prefix):])
-                for entry in entries if str(entry).startswith(prefix)]
+        return [
+            LoaderVersion(str(entry)[len(prefix) :])
+            for entry in entries
+            if str(entry).startswith(prefix)
+        ]
 
     prefix = neoforge_prefix(game_version)
     if not prefix:
@@ -162,17 +166,23 @@ def _neoforge(game_version: str) -> list[LoaderVersion]:
 
 # ---------------------------------------------------------------- 安装
 
-def install(loader: str, game_version: str, root: Path,
-            loader_version: Optional[str] = None,
-            source: str = "official",
-            java: Optional[Path] = None,
-            on_log: Optional[Callable[[str], None]] = None) -> str:
+
+def install(
+    loader: str,
+    game_version: str,
+    root: Path,
+    loader_version: Optional[str] = None,
+    source: str = "official",
+    java: Optional[Path] = None,
+    on_log: Optional[Callable[[str], None]] = None,
+) -> str:
     root = Path(root)
     if loader in ("fabric", "quilt"):
         return _install_fabric_like(loader, game_version, root, loader_version, source)
     if loader in ("forge", "neoforge"):
-        return _install_with_installer(loader, game_version, root, loader_version,
-                                       source, java, on_log)
+        return _install_with_installer(
+            loader, game_version, root, loader_version, source, java, on_log
+        )
     raise VersionError(f"不支持的加载器：{loader}")
 
 
@@ -180,8 +190,9 @@ def _base_installed(root: Path, game_version: str) -> bool:
     return (root / "versions" / game_version / f"{game_version}.json").exists()
 
 
-def _install_fabric_like(loader: str, game_version: str, root: Path,
-                         loader_version: Optional[str], source: str) -> str:
+def _install_fabric_like(
+    loader: str, game_version: str, root: Path, loader_version: Optional[str], source: str
+) -> str:
     base_json = root / "versions" / game_version / f"{game_version}.json"
     if not base_json.exists():
         raise VersionError(f"先装原版 {game_version}，再装 {loader} 加载器")
@@ -196,7 +207,8 @@ def _install_fabric_like(loader: str, game_version: str, root: Path,
     base = FABRIC_META if loader == "fabric" else QUILT_META
     profile = _fetch(
         f"{base}/versions/loader/{game_version}/{loader_version}/profile/json",
-        loader, source,
+        loader,
+        source,
     )
     version_id = profile.get("id") or f"{loader}-loader-{loader_version}-{game_version}"
     profile["id"] = version_id
@@ -206,18 +218,23 @@ def _install_fabric_like(loader: str, game_version: str, root: Path,
     directory = root / "versions" / version_id
     directory.mkdir(parents=True, exist_ok=True)
     (directory / f"{version_id}.json").write_text(
-        json.dumps(profile, ensure_ascii=False, indent=2), encoding="utf-8")
+        json.dumps(profile, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     return version_id
 
 
 def installer_urls(loader: str, game_version: str, loader_version: str, source: str) -> list[str]:
     if loader == "forge":
-        path = (f"net/minecraftforge/forge/{game_version}-{loader_version}/"
-                f"forge-{game_version}-{loader_version}-installer.jar")
+        path = (
+            f"net/minecraftforge/forge/{game_version}-{loader_version}/"
+            f"forge-{game_version}-{loader_version}-installer.jar"
+        )
         official = f"https://maven.minecraftforge.net/{path}"
     elif neoforge_is_legacy(game_version):
-        path = (f"net/neoforged/forge/{game_version}-{loader_version}/"
-                f"forge-{game_version}-{loader_version}-installer.jar")
+        path = (
+            f"net/neoforged/forge/{game_version}-{loader_version}/"
+            f"forge-{game_version}-{loader_version}-installer.jar"
+        )
         official = f"https://maven.neoforged.net/releases/{path}"
     else:
         path = f"net/neoforged/neoforge/{loader_version}/neoforge-{loader_version}-installer.jar"
@@ -245,8 +262,9 @@ def _profile(root: Path, version_id: str) -> Optional[dict]:
         return None
 
 
-def _find_installed(root: Path, game_version: str, loader_version: str,
-                    pool: Optional[set[str]] = None) -> Optional[str]:
+def _find_installed(
+    root: Path, game_version: str, loader_version: str, pool: Optional[set[str]] = None
+) -> Optional[str]:
     names = pool if pool is not None else _version_ids(root)
     matches = []
     for name in names:
@@ -258,7 +276,9 @@ def _find_installed(root: Path, game_version: str, loader_version: str,
             matches.append(name)
     if not matches:
         return None
-    matches.sort(key=lambda name: ("neoforge" not in name.lower(), "forge" not in name.lower(), name))
+    matches.sort(
+        key=lambda name: ("neoforge" not in name.lower(), "forge" not in name.lower(), name)
+    )
     return matches[0]
 
 
@@ -269,10 +289,15 @@ def _version_ids(root: Path) -> set[str]:
     return {item.name for item in base.iterdir() if item.is_dir()}
 
 
-def _install_with_installer(loader: str, game_version: str, root: Path,
-                            loader_version: Optional[str], source: str,
-                            java: Optional[Path],
-                            on_log: Optional[Callable[[str], None]]) -> str:
+def _install_with_installer(
+    loader: str,
+    game_version: str,
+    root: Path,
+    loader_version: Optional[str],
+    source: str,
+    java: Optional[Path],
+    on_log: Optional[Callable[[str], None]],
+) -> str:
     if not _base_installed(root, game_version):
         raise VersionError(f"先装原版 {game_version}，再装 {loader}")
     if java is None:
@@ -324,13 +349,17 @@ def _install_with_installer(loader: str, game_version: str, root: Path,
         raise VersionError(f"{loader} 安装器退出码 {code}")
 
     created = _version_ids(root) - before
-    detected = _find_installed(root, game_version, chosen, created) or \
-        _find_installed(root, game_version, chosen)
+    detected = _find_installed(root, game_version, chosen, created) or _find_installed(
+        root, game_version, chosen
+    )
     if detected:
         return detected
 
-    expected_ids = [f"{game_version}-{loader}-{chosen}", f"{loader}-{chosen}",
-                    f"{game_version}-forge-{chosen}"]
+    expected_ids = [
+        f"{game_version}-{loader}-{chosen}",
+        f"{loader}-{chosen}",
+        f"{game_version}-forge-{chosen}",
+    ]
     for expected in expected_ids:
         if (root / "versions" / expected / f"{expected}.json").exists():
             return expected

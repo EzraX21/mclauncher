@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
 import subprocess
 import sys
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -206,7 +206,8 @@ def rename(root: Path, version_id: str, new_id: str) -> str:
     dependents = [item.id for item in scan(root) if item.inherits == version_id]
     if dependents:
         raise VersionError(
-            f"{version_id} 是这些版本的父版本，改名会让它们失效：{', '.join(dependents)}")
+            f"{version_id} 是这些版本的父版本，改名会让它们失效：{', '.join(dependents)}"
+        )
     try:
         old_dir.rename(new_dir)
     except OSError as exc:
@@ -214,10 +215,9 @@ def rename(root: Path, version_id: str, new_id: str) -> str:
     try:
         _rewrite_id(new_dir, version_id, new)
     except (OSError, VersionError) as exc:
-        try:  # 改不回去的话，版本会处于半残状态，尽量回滚
+        # 改不回去的话，版本会处于半残状态，尽量回滚
+        with contextlib.suppress(OSError):
             new_dir.rename(old_dir)
-        except OSError:
-            pass
         raise VersionError(f"改名后写 JSON 失败，已尝试回滚：{exc}") from exc
     return new
 
@@ -240,10 +240,8 @@ def copy(root: Path, version_id: str, new_id: str) -> str:
     try:
         _rewrite_id(target, version_id, new)
     except (OSError, VersionError) as exc:
-        try:
+        with contextlib.suppress(OSError):
             shutil.rmtree(target)
-        except OSError:
-            pass
         raise VersionError(f"复制后写 JSON 失败，已清理：{exc}") from exc
     return new
 
@@ -286,18 +284,25 @@ def scan(root: Path) -> list[InstalledVersion]:
         except VersionError:
             data = raw
             resolved = None
-        versions.append(InstalledVersion(
-            id=directory.name,
-            directory=directory,
-            data=data,
-            # 必须取原始 JSON：resolve() 出来的 data 已经合并过，inheritsFrom 被吃掉了
-            inherits=raw.get("inheritsFrom"),
-            loader=detect_loader(directory.name, data),
-            java_major=resolved.java_major if resolved is not None else _java_major_of(root, data),
-            has_jar=(resolved.client_jar.exists() if resolved is not None
-                     else (directory / f"{directory.name}.jar").exists()),
-            modified=json_path.stat().st_mtime,
-        ))
+        versions.append(
+            InstalledVersion(
+                id=directory.name,
+                directory=directory,
+                data=data,
+                # 必须取原始 JSON：resolve() 出来的 data 已经合并过，inheritsFrom 被吃掉了
+                inherits=raw.get("inheritsFrom"),
+                loader=detect_loader(directory.name, data),
+                java_major=resolved.java_major
+                if resolved is not None
+                else _java_major_of(root, data),
+                has_jar=(
+                    resolved.client_jar.exists()
+                    if resolved is not None
+                    else (directory / f"{directory.name}.jar").exists()
+                ),
+                modified=json_path.stat().st_mtime,
+            )
+        )
     versions.sort(key=lambda version: version.modified, reverse=True)
     return versions
 
@@ -322,9 +327,18 @@ def resolve(root: Path, version_id: str) -> Resolved:
     jvm_args: list = []
     game_args: list = []
 
-    for element_id, data in chain:
-        for key in ("mainClass", "assets", "assetIndex", "downloads", "javaVersion",
-                    "type", "logging", "minimumLauncherVersion", "minecraftArguments"):
+    for _element_id, data in chain:
+        for key in (
+            "mainClass",
+            "assets",
+            "assetIndex",
+            "downloads",
+            "javaVersion",
+            "type",
+            "logging",
+            "minimumLauncherVersion",
+            "minecraftArguments",
+        ):
             if key in data:
                 merged[key] = data[key]
         for library in data.get("libraries") or []:
@@ -371,8 +385,6 @@ def version_size(directory: Path) -> int:
     total = 0
     for path in directory.rglob("*"):
         if path.is_file():
-            try:
+            with contextlib.suppress(OSError):
                 total += path.stat().st_size
-            except OSError:
-                pass
     return total

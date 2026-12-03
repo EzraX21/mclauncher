@@ -13,17 +13,26 @@ from mcl.config import Config
 def make_version(root: Path, version_id: str = "1.20.1") -> None:
     directory = root / "versions" / version_id
     directory.mkdir(parents=True)
-    (directory / f"{version_id}.json").write_text(json.dumps({
-        "id": version_id, "type": "release", "mainClass": "net.minecraft.client.main.Main",
-        "javaVersion": {"majorVersion": 17},
-        "downloads": {"client": {"url": "u", "sha1": "a", "size": 1}},
-    }))
+    (directory / f"{version_id}.json").write_text(
+        json.dumps(
+            {
+                "id": version_id,
+                "type": "release",
+                "mainClass": "net.minecraft.client.main.Main",
+                "javaVersion": {"majorVersion": 17},
+                "downloads": {"client": {"url": "u", "sha1": "a", "size": 1}},
+            }
+        )
+    )
 
 
 def make_mrpack(path: Path, files=None, overrides=None) -> None:
     index = {
-        "formatVersion": 1, "game": "minecraft", "versionId": "1.0.0",
-        "name": "Test Pack", "dependencies": {"minecraft": "1.20.1"},
+        "formatVersion": 1,
+        "game": "minecraft",
+        "versionId": "1.0.0",
+        "name": "Test Pack",
+        "dependencies": {"minecraft": "1.20.1"},
         "files": files or [],
     }
     with zipfile.ZipFile(path, "w") as archive:
@@ -36,16 +45,23 @@ class ModpackTests(unittest.TestCase):
     def test_inspect_modrinth(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "pack.mrpack"
-            make_mrpack(path, files=[{
-                "path": "mods/example.jar",
-                "downloads": ["https://cdn.modrinth.com/data/x/example.jar"],
-                "hashes": {"sha1": "abc"},
-                "fileSize": 10,
-            }, {
-                "path": "mods/server-only.jar",
-                "downloads": ["https://cdn.modrinth.com/data/y/server.jar"],
-                "env": {"client": "unsupported"},
-            }], overrides={"config/test.txt": "hello"})
+            make_mrpack(
+                path,
+                files=[
+                    {
+                        "path": "mods/example.jar",
+                        "downloads": ["https://cdn.modrinth.com/data/x/example.jar"],
+                        "hashes": {"sha1": "abc"},
+                        "fileSize": 10,
+                    },
+                    {
+                        "path": "mods/server-only.jar",
+                        "downloads": ["https://cdn.modrinth.com/data/y/server.jar"],
+                        "env": {"client": "unsupported"},
+                    },
+                ],
+                overrides={"config/test.txt": "hello"},
+            )
             info = modpacks.inspect(path)
         self.assertEqual(info.format, "modrinth")
         self.assertEqual(info.name, "Test Pack")
@@ -62,7 +78,9 @@ class ModpackTests(unittest.TestCase):
             make_mrpack(path, overrides={"config/test.txt": "hello"})
             cfg = Config(game_dir=str(root))
             version_id = modpacks.install(path, cfg)
-            profile = json.loads((root / "versions" / version_id / f"{version_id}.json").read_text())
+            profile = json.loads(
+                (root / "versions" / version_id / f"{version_id}.json").read_text()
+            )
             self.assertEqual(profile["inheritsFrom"], "1.20.1")
             self.assertTrue((root / "versions" / version_id / "config" / "test.txt").exists())
 
@@ -72,12 +90,20 @@ class ModpackTests(unittest.TestCase):
             make_version(root)
             path = Path(tmp) / "pack.zip"
             with zipfile.ZipFile(path, "w") as archive:
-                archive.writestr("manifest.json", json.dumps({
-                    "name": "CF Pack", "version": "1.0",
-                    "minecraft": {"version": "1.20.1",
-                                  "modLoaders": [{"id": "forge-47.2.0"}]},
-                    "files": [{"projectID": 1, "fileID": 2, "required": True}],
-                }))
+                archive.writestr(
+                    "manifest.json",
+                    json.dumps(
+                        {
+                            "name": "CF Pack",
+                            "version": "1.0",
+                            "minecraft": {
+                                "version": "1.20.1",
+                                "modLoaders": [{"id": "forge-47.2.0"}],
+                            },
+                            "files": [{"projectID": 1, "fileID": 2, "required": True}],
+                        }
+                    ),
+                )
             cfg = Config(game_dir=str(root))
             with self.assertRaises(modpacks.PackError) as ctx:
                 modpacks.install(path, cfg)
@@ -106,12 +132,19 @@ class ExportTests(unittest.TestCase):
         (directory / "config").mkdir()
         (directory / "saves" / "world").mkdir(parents=True)
         (directory / "logs").mkdir()
-        (directory / f"{version_id}.json").write_text(json.dumps(payload or {
-            "id": version_id, "type": "release",
-            "mainClass": "net.minecraft.client.main.Main",
-            "javaVersion": {"majorVersion": 17},
-            "downloads": {"client": {"url": "u", "sha1": "a", "size": 1}},
-        }), encoding="utf-8")
+        (directory / f"{version_id}.json").write_text(
+            json.dumps(
+                payload
+                or {
+                    "id": version_id,
+                    "type": "release",
+                    "mainClass": "net.minecraft.client.main.Main",
+                    "javaVersion": {"majorVersion": 17},
+                    "downloads": {"client": {"url": "u", "sha1": "a", "size": 1}},
+                }
+            ),
+            encoding="utf-8",
+        )
         (directory / f"{version_id}.jar").write_bytes(b"jar")
         (directory / "mods" / "sodium.jar").write_bytes(b"sodium")
         (directory / "mods" / "disabled.jar.disabled").write_bytes(b"off")
@@ -122,8 +155,12 @@ class ExportTests(unittest.TestCase):
         return directory
 
     def test_loader_version_of(self):
-        self.assertEqual(modpacks.loader_version_of("fabric", ["fabric-loader-0.15.11-1.20.1"]), "0.15.11")
-        self.assertEqual(modpacks.loader_version_of("quilt", ["quilt-loader-0.23.1-1.20.1"]), "0.23.1")
+        self.assertEqual(
+            modpacks.loader_version_of("fabric", ["fabric-loader-0.15.11-1.20.1"]), "0.15.11"
+        )
+        self.assertEqual(
+            modpacks.loader_version_of("quilt", ["quilt-loader-0.23.1-1.20.1"]), "0.23.1"
+        )
         self.assertEqual(modpacks.loader_version_of("forge", ["1.20.1-forge-47.2.0"]), "47.2.0")
         self.assertEqual(modpacks.loader_version_of("neoforge", ["neoforge-21.1.0"]), "21.1.0")
         self.assertEqual(modpacks.loader_version_of("vanilla", ["1.20.1"]), "")
@@ -156,11 +193,14 @@ class ExportTests(unittest.TestCase):
         self.assertIn("overrides/saves/world/level.dat", names)
 
     def test_export_fabric_dependency(self):
-        self.make_instance("fabric-loader-0.15.11-1.20.1", payload={
-            "id": "fabric-loader-0.15.11-1.20.1",
-            "inheritsFrom": "1.20.1",
-            "mainClass": "net.fabricmc.loader.impl.launch.knot.KnotClient",
-        })
+        self.make_instance(
+            "fabric-loader-0.15.11-1.20.1",
+            payload={
+                "id": "fabric-loader-0.15.11-1.20.1",
+                "inheritsFrom": "1.20.1",
+                "mainClass": "net.fabricmc.loader.impl.launch.knot.KnotClient",
+            },
+        )
         make_version(self.root)
         result = modpacks.export(self.cfg, "fabric-loader-0.15.11-1.20.1")
         self.assertEqual(result["loader"], "fabric")

@@ -45,8 +45,7 @@ class Confirm(ModalScreen[bool]):
 class UiProgress:
     """把下载进度映射到 TUI 进度条 + 文字（线程安全）。"""
 
-    def __init__(self, widget, bar: ProgressBar, label: Static,
-                 total_files: int, total_bytes: int):
+    def __init__(self, widget, bar: ProgressBar, label: Static, total_files: int, total_bytes: int):
         self.widget = widget
         self.bar = bar
         self.label = label

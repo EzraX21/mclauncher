@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import io
 import json
 import os
@@ -69,17 +70,13 @@ def save(data: bytes, model: str = "classic") -> None:
         os.chmod(temp_name, 0o600)
         os.replace(temp_name, path)
     finally:
-        try:
+        with contextlib.suppress(FileNotFoundError):
             os.unlink(temp_name)
-        except FileNotFoundError:
-            pass
 
 
 def clear() -> None:
-    try:
+    with contextlib.suppress(FileNotFoundError):
         skin_path().unlink()
-    except FileNotFoundError:
-        pass
 
 
 def pack_format(version_id: str) -> int:
@@ -88,12 +85,24 @@ def pack_format(version_id: str) -> int:
         return 15
     version = tuple(int(part or 0) for part in match.groups())
     thresholds = [
-        ((1, 21, 4), 46), ((1, 21, 2), 42), ((1, 21, 0), 34),
-        ((1, 20, 5), 32), ((1, 20, 3), 22), ((1, 20, 2), 18),
-        ((1, 20, 0), 15), ((1, 19, 4), 13), ((1, 19, 3), 12),
-        ((1, 19, 0), 9), ((1, 18, 0), 8), ((1, 17, 0), 7),
-        ((1, 16, 2), 6), ((1, 16, 0), 5), ((1, 15, 0), 5),
-        ((1, 13, 0), 4), ((1, 11, 0), 3), ((1, 9, 0), 2),
+        ((1, 21, 4), 46),
+        ((1, 21, 2), 42),
+        ((1, 21, 0), 34),
+        ((1, 20, 5), 32),
+        ((1, 20, 3), 22),
+        ((1, 20, 2), 18),
+        ((1, 20, 0), 15),
+        ((1, 19, 4), 13),
+        ((1, 19, 3), 12),
+        ((1, 19, 0), 9),
+        ((1, 18, 0), 8),
+        ((1, 17, 0), 7),
+        ((1, 16, 2), 6),
+        ((1, 16, 0), 5),
+        ((1, 15, 0), 5),
+        ((1, 13, 0), 4),
+        ((1, 11, 0), 3),
+        ((1, 9, 0), 2),
     ]
     for minimum, value in thresholds:
         if version >= minimum:
@@ -114,8 +123,10 @@ def _resource_pack(version_id: str, data: bytes) -> bytes:
     # 1.19.2 及更早只有 Steve/Alex；1.20.2+ 有 9 个默认皮肤，
     # 离线 UUID 会随机落到其中一个，所以必须全部替换。
     default_skins = ("steve", "alex", "ari", "efe", "kai", "makena", "noor", "sunny", "zuri")
-    textures = ["assets/minecraft/textures/entity/steve.png",
-                "assets/minecraft/textures/entity/alex.png"]
+    textures = [
+        "assets/minecraft/textures/entity/steve.png",
+        "assets/minecraft/textures/entity/alex.png",
+    ]
     for model in ("wide", "slim"):
         for name in default_skins:
             textures.append(f"assets/minecraft/textures/entity/player/{model}/{name}.png")
@@ -150,14 +161,17 @@ def _enable_options(path: Path) -> None:
                 packs = json.loads(raw)
                 if isinstance(packs, list):
                     packs = [item for item in packs if item != PACK_ENTRY]
-                    line = ("incompatibleResourcePacks:"
-                            + json.dumps(packs, ensure_ascii=False, separators=(",", ":")))
+                    line = "incompatibleResourcePacks:" + json.dumps(
+                        packs, ensure_ascii=False, separators=(",", ":")
+                    )
             except json.JSONDecodeError:
                 pass
         output.append(line)
     if not found:
-        output.append("resourcePacks:" + json.dumps(
-            ["vanilla", PACK_ENTRY], ensure_ascii=False, separators=(",", ":")))
+        output.append(
+            "resourcePacks:"
+            + json.dumps(["vanilla", PACK_ENTRY], ensure_ascii=False, separators=(",", ":"))
+        )
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(path.name + ".tmp")
     temp.write_text("\n".join(output) + "\n", encoding="utf-8")

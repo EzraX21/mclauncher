@@ -19,8 +19,8 @@ from . import __version__
 from .net import DownloadTask, download
 
 API = "https://api.curseforge.com/v1"
-GAME_ID = 432          # Minecraft
-CLASS_MOD = 6          # Mods
+GAME_ID = 432  # Minecraft
+CLASS_MOD = 6  # Mods
 LOADER_IDS = {"forge": 1, "fabric": 4, "quilt": 5, "neoforge": 6}
 USER_AGENT = f"mcl/{__version__}"
 
@@ -63,11 +63,14 @@ def _get(path: str, key: str, params: Optional[dict] = None) -> object:
     url = API + path
     if params:
         url += "?" + urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
-    request = urllib.request.Request(url, headers={
-        "x-api-key": key,
-        "Accept": "application/json",
-        "User-Agent": USER_AGENT,
-    })
+    request = urllib.request.Request(
+        url,
+        headers={
+            "x-api-key": key,
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        },
+    )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             return json.loads(response.read().decode("utf-8"))
@@ -85,33 +88,44 @@ def loader_id(loader: Optional[str]) -> Optional[int]:
     return LOADER_IDS.get((loader or "").lower())
 
 
-def search(query: str, loader: Optional[str] = None, game_version: Optional[str] = None,
-           limit: int = 10, key: Optional[str] = None, config=None) -> list[ModHit]:
+def search(
+    query: str,
+    loader: Optional[str] = None,
+    game_version: Optional[str] = None,
+    limit: int = 10,
+    key: Optional[str] = None,
+    config=None,
+) -> list[ModHit]:
     key = key or require_key(config)
-    data = _get("/mods/search", key, {
-        "gameId": GAME_ID,
-        "classId": CLASS_MOD,
-        "searchFilter": query,
-        "gameVersion": game_version,
-        "modLoaderType": loader_id(loader),
-        "pageSize": limit,
-    })
+    data = _get(
+        "/mods/search",
+        key,
+        {
+            "gameId": GAME_ID,
+            "classId": CLASS_MOD,
+            "searchFilter": query,
+            "gameVersion": game_version,
+            "modLoaderType": loader_id(loader),
+            "pageSize": limit,
+        },
+    )
     hits = []
     for item in (data or {}).get("data", []):
         authors = ", ".join(author.get("name", "") for author in item.get("authors", []))
-        hits.append(ModHit(
-            mod_id=int(item["id"]),
-            slug=str(item["id"]),
-            title=item.get("name", ""),
-            description=(item.get("summary") or "").strip(),
-            downloads=int(item.get("downloadCount") or 0),
-            author=authors,
-        ))
+        hits.append(
+            ModHit(
+                mod_id=int(item["id"]),
+                slug=str(item["id"]),
+                title=item.get("name", ""),
+                description=(item.get("summary") or "").strip(),
+                downloads=int(item.get("downloadCount") or 0),
+                author=authors,
+            )
+        )
     return hits
 
 
-def file(mod_id: int, file_id: int, key: Optional[str] = None,
-         config=None) -> dict:
+def file(mod_id: int, file_id: int, key: Optional[str] = None, config=None) -> dict:
     key = key or require_key(config)
     data = _get(f"/mods/{mod_id}/files/{file_id}", key)
     if not isinstance(data, dict) or "data" not in data:
@@ -119,18 +133,32 @@ def file(mod_id: int, file_id: int, key: Optional[str] = None,
     return data["data"]
 
 
-def files(mod_id: int, loader: Optional[str] = None, game_version: Optional[str] = None,
-          key: Optional[str] = None, config=None) -> list[dict]:
+def files(
+    mod_id: int,
+    loader: Optional[str] = None,
+    game_version: Optional[str] = None,
+    key: Optional[str] = None,
+    config=None,
+) -> list[dict]:
     key = key or require_key(config)
-    data = _get(f"/mods/{mod_id}/files", key, {
-        "gameVersion": game_version,
-        "modLoaderType": loader_id(loader),
-    })
+    data = _get(
+        f"/mods/{mod_id}/files",
+        key,
+        {
+            "gameVersion": game_version,
+            "modLoaderType": loader_id(loader),
+        },
+    )
     return list((data or {}).get("data", []))
 
 
-def latest_file(mod_id: int, loader: Optional[str] = None, game_version: Optional[str] = None,
-                key: Optional[str] = None, config=None) -> Optional[dict]:
+def latest_file(
+    mod_id: int,
+    loader: Optional[str] = None,
+    game_version: Optional[str] = None,
+    key: Optional[str] = None,
+    config=None,
+) -> Optional[dict]:
     items = files(mod_id, loader, game_version, key, config)
     return items[0] if items else None
 
@@ -162,8 +190,9 @@ def primary_file_name(file: dict) -> str:
     return file.get("fileName") or f"mod-{file.get('id', 'unknown')}.jar"
 
 
-def download_file(file: dict, directory: Path, key: Optional[str] = None,
-                  config=None, cancel=None) -> Path:
+def download_file(
+    file: dict, directory: Path, key: Optional[str] = None, config=None, cancel=None
+) -> Path:
     key = key or require_key(config)
     url = file_download_url(file, key, config)
     if not url:

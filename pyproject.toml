@@ -24,7 +24,7 @@ dependencies = ["textual>=8,<9"]
 [project.optional-dependencies]
 cli = ["questionary>=2.0,<3"]
 gui = ["pywebview>=6"]
-dev = ["questionary>=2.0,<3", "build", "installer"]
+dev = ["questionary>=2.0,<3", "build", "installer", "ruff>=0.6.0", "pre-commit>=3.7.0"]
 
 [project.scripts]
 mcl = "mcl.cli:main"
@@ -38,3 +38,12 @@ packages = ["mcl", "mcl.tui", "mcl.tui.panes"]
 
 [tool.setuptools.package-data]
 mcl = ["tui/*.tcss", "webui_dist/*", "assets/*.png"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP", "SIM", "BLE"]
+# 中文提示语里不可避免的长行，以及 deliberately 的宽泛捕获
+ignore = ["E501", "BLE001", "UP006", "UP035", "UP045"]
