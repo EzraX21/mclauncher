@@ -17,14 +17,35 @@ VERSION = {
     "javaVersion": {"majorVersion": 21},
     "downloads": {"client": {"url": "https://example/client.jar", "sha1": SHA, "size": 100}},
     "libraries": [
-        {"name": "common", "downloads": {"artifact": {
-            "url": "https://example/common.jar", "path": "g/common/1/common-1.jar", "sha1": SHA2, "size": 10}}},
-        {"name": "windows-only", "rules": [{"action": "allow", "os": {"name": "windows"}}],
-         "downloads": {"artifact": {
-             "url": "https://example/win.jar", "path": "g/win/1/win-1.jar", "sha1": SHA3, "size": 20}}},
+        {
+            "name": "common",
+            "downloads": {
+                "artifact": {
+                    "url": "https://example/common.jar",
+                    "path": "g/common/1/common-1.jar",
+                    "sha1": SHA2,
+                    "size": 10,
+                }
+            },
+        },
+        {
+            "name": "windows-only",
+            "rules": [{"action": "allow", "os": {"name": "windows"}}],
+            "downloads": {
+                "artifact": {
+                    "url": "https://example/win.jar",
+                    "path": "g/win/1/win-1.jar",
+                    "sha1": SHA3,
+                    "size": 20,
+                }
+            },
+        },
     ],
-    "logging": {"client": {"file": {"id": "client.xml", "url": "https://example/log.xml",
-                                    "sha1": SHA, "size": 5}}},
+    "logging": {
+        "client": {
+            "file": {"id": "client.xml", "url": "https://example/log.xml", "sha1": SHA, "size": 5}
+        }
+    },
     "assetIndex": {"id": "legacy", "url": "https://example/index.json", "sha1": SHA, "size": 1},
 }
 
@@ -50,7 +71,9 @@ class PlanTests(unittest.TestCase):
         self.assertIn(Path("/tmp/mc/assets/log_configs/client.xml"), destinations)
 
     def test_assets_and_legacy_mapping(self):
-        plan = build_plan(VERSION, Path("/tmp/mc"), with_assets=True, system=LINUX, index_loader=fake_loader)
+        plan = build_plan(
+            VERSION, Path("/tmp/mc"), with_assets=True, system=LINUX, index_loader=fake_loader
+        )
         self.assertEqual(len(plan.asset_tasks), 1)
         task = plan.asset_tasks[0]
         self.assertEqual(task.url, f"https://resources.download.minecraft.net/{SHA2[:2]}/{SHA2}")
@@ -59,7 +82,9 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(plan.legacy_mapping, [("sound/a.ogg", task.dest)])
 
     def test_totals(self):
-        plan = build_plan(VERSION, Path("/tmp/mc"), with_assets=True, system=LINUX, index_loader=fake_loader)
+        plan = build_plan(
+            VERSION, Path("/tmp/mc"), with_assets=True, system=LINUX, index_loader=fake_loader
+        )
         self.assertEqual(plan.version_bytes, 100 + 10 + 5)
         self.assertEqual(plan.asset_bytes, 7)
         self.assertEqual(plan.total_bytes, 122)

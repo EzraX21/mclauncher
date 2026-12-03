@@ -16,8 +16,9 @@ class ModTests(unittest.TestCase):
             (mods / "notes.txt").write_text("x", encoding="utf-8")
 
             items = list_mods(mods)
-            self.assertEqual([(item.name, item.enabled) for item in items],
-                             [("a.jar", True), ("b.jar", False)])
+            self.assertEqual(
+                [(item.name, item.enabled) for item in items], [("a.jar", True), ("b.jar", False)]
+            )
 
             destination = set_enabled(items[0], False)
             self.assertTrue(destination.name.endswith(".disabled"))

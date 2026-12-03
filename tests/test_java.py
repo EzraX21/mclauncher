@@ -6,7 +6,11 @@ from mcl.java import JavaRuntime, parse_version, pick
 
 
 def runtime(major: int, version: str = "") -> JavaRuntime:
-    return JavaRuntime(path=__import__("pathlib").Path(f"/java{major}"), major=major, version=version or f"{major}.0.1")
+    return JavaRuntime(
+        path=__import__("pathlib").Path(f"/java{major}"),
+        major=major,
+        version=version or f"{major}.0.1",
+    )
 
 
 class JavaTests(unittest.TestCase):
@@ -25,8 +29,8 @@ class JavaTests(unittest.TestCase):
 
     def test_pick_lower_bound(self):
         runtimes = [runtime(8), runtime(21), runtime(25)]
-        self.assertEqual(pick(runtimes, 17).major, 21)   # 最小的够用版本
-        self.assertEqual(pick(runtimes, 99).major, 25)   # 都不够就给最高的
+        self.assertEqual(pick(runtimes, 17).major, 21)  # 最小的够用版本
+        self.assertEqual(pick(runtimes, 99).major, 25)  # 都不够就给最高的
 
     def test_pick_empty(self):
         self.assertIsNone(pick([], 17))
@@ -46,7 +50,6 @@ class EnsureJavaTests(unittest.TestCase):
 
     def test_uses_exact_without_download(self):
         import tempfile
-        from pathlib import Path
         from unittest import mock
 
         from mcl.config import Config
@@ -54,8 +57,10 @@ class EnsureJavaTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Config(game_dir=tmp)
-            with mock.patch("mcl.java.find_all", return_value=[runtime(8), runtime(25)]), \
-                    mock.patch("mcl.java.install_runtime") as install:
+            with (
+                mock.patch("mcl.java.find_all", return_value=[runtime(8), runtime(25)]),
+                mock.patch("mcl.java.install_runtime") as install,
+            ):
                 result = ensure_java(cfg, 8)
         self.assertEqual(result.major, 8)
         install.assert_not_called()
@@ -71,10 +76,14 @@ class EnsureJavaTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Config(game_dir=tmp)
             new_java = runtime(8)
-            with mock.patch("mcl.java.find_all", return_value=[runtime(25)]), \
-                    mock.patch("mcl.java.install_runtime",
-                               return_value=Path(tmp) / "jre-legacy" / "bin" / "java") as install, \
-                    mock.patch("mcl.java.probe", return_value=new_java):
+            with (
+                mock.patch("mcl.java.find_all", return_value=[runtime(25)]),
+                mock.patch(
+                    "mcl.java.install_runtime",
+                    return_value=Path(tmp) / "jre-legacy" / "bin" / "java",
+                ) as install,
+                mock.patch("mcl.java.probe", return_value=new_java),
+            ):
                 result = ensure_java(cfg, 8)
         self.assertEqual(result.major, 8)
         self.assertEqual(install.call_args.args[0], "jre-legacy")
@@ -89,8 +98,10 @@ class EnsureJavaTests(unittest.TestCase):
         notes = []
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Config(game_dir=tmp)
-            with mock.patch("mcl.java.find_all", return_value=[runtime(25)]), \
-                    mock.patch("mcl.java.install_runtime", side_effect=RuntimeError("no net")):
+            with (
+                mock.patch("mcl.java.find_all", return_value=[runtime(25)]),
+                mock.patch("mcl.java.install_runtime", side_effect=RuntimeError("no net")),
+            ):
                 result = ensure_java(cfg, 8, note=notes.append)
         self.assertEqual(result.major, 25)
         self.assertTrue(any("不兼容" in note for note in notes))

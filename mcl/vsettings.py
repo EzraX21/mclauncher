@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import tempfile
@@ -74,8 +75,6 @@ def update(version_id: str, values: dict) -> dict:
         os.chmod(temp_name, 0o600)
         os.replace(temp_name, path)
     finally:
-        try:
+        with contextlib.suppress(FileNotFoundError):
             os.unlink(temp_name)
-        except FileNotFoundError:
-            pass
     return cleaned

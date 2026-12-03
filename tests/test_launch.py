@@ -14,7 +14,8 @@ class ArgumentTests(unittest.TestCase):
         args = build_arguments(
             ["--username", "${auth_player_name}", "-Dfoo=${missing_but_known}"],
             {"auth_player_name": "Steve", "missing_but_known": "x"},
-            {}, [],
+            {},
+            [],
         )
         self.assertEqual(args, ["--username", "Steve", "-Dfoo=x"])
 
@@ -22,7 +23,10 @@ class ArgumentTests(unittest.TestCase):
         entries = [
             "--always",
             {"rules": [{"action": "allow", "os": {"name": "windows"}}], "value": "--windows-only"},
-            {"rules": [{"action": "allow", "os": {"name": "linux"}}], "value": ["--linux", "--linux2"]},
+            {
+                "rules": [{"action": "allow", "os": {"name": "linux"}}],
+                "value": ["--linux", "--linux2"],
+            },
         ]
         args = build_arguments(entries, {}, {}, [])
         self.assertIn("--always", args)
@@ -54,15 +58,33 @@ class CommandTests(unittest.TestCase):
                 "type": "release",
                 "arguments": {
                     "jvm": ["-Djava.library.path=${natives_directory}", "-cp", "${classpath}"],
-                    "game": ["--username", "${auth_player_name}", "--uuid", "${auth_uuid}",
-                             "--accessToken", "${auth_access_token}", "--userType", "${user_type}",
-                             "--version", "${version_name}"],
+                    "game": [
+                        "--username",
+                        "${auth_player_name}",
+                        "--uuid",
+                        "${auth_uuid}",
+                        "--accessToken",
+                        "${auth_access_token}",
+                        "--userType",
+                        "${user_type}",
+                        "--version",
+                        "${version_name}",
+                    ],
                 },
             },
             client_jar=root / "versions" / "demo" / "demo.jar",
             jar_id="demo",
-            libraries=[{"name": "com.example:lib:1.0", "downloads": {"artifact": {
-                "path": "com/example/lib/1.0/lib-1.0.jar", "url": "https://example/lib.jar"}}}],
+            libraries=[
+                {
+                    "name": "com.example:lib:1.0",
+                    "downloads": {
+                        "artifact": {
+                            "path": "com/example/lib/1.0/lib-1.0.jar",
+                            "url": "https://example/lib.jar",
+                        }
+                    },
+                }
+            ],
             main_class="net.minecraft.client.main.Main",
             java_major=17,
             assets_index="5",
@@ -88,9 +110,13 @@ class CommandTests(unittest.TestCase):
 
         from mcl.auth import Account
 
-        account = Account(name="Notch", uuid="069a79f4-44e9-4726-a5be-fca90e38aaf5",
-                          access_token="mc-token", refresh_token="refresh",
-                          expires_at=time.time() + 3600)
+        account = Account(
+            name="Notch",
+            uuid="069a79f4-44e9-4726-a5be-fca90e38aaf5",
+            access_token="mc-token",
+            refresh_token="refresh",
+            expires_at=time.time() + 3600,
+        )
         with tempfile.TemporaryDirectory() as directory:
             command = self.build(Path(directory), account=account)
         self.assertIn("Notch", command.argv)
@@ -127,8 +153,12 @@ class ConfigTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.json"
-            cfg = Config(memory_mb=3072, username="Tester",
-                         download_source="custom", mirror_url="https://m.example.com")
+            cfg = Config(
+                memory_mb=3072,
+                username="Tester",
+                download_source="custom",
+                mirror_url="https://m.example.com",
+            )
             cfg.save(path)
             loaded = Config.load(path)
             self.assertEqual(loaded.memory_mb, 3072)
@@ -146,9 +176,12 @@ class JoinTests(unittest.TestCase):
     """快速进服：1.20+ 走版本 JSON 里的 --quickPlayMultiplayer，老版本退回 --server/--port。"""
 
     MODERN_ARGS = [
-        "--username", "${auth_player_name}",
-        {"rules": [{"action": "allow", "features": {"is_quick_play_multiplayer": True}}],
-         "value": ["--quickPlayMultiplayer", "${quickPlayMultiplayer}"]},
+        "--username",
+        "${auth_player_name}",
+        {
+            "rules": [{"action": "allow", "features": {"is_quick_play_multiplayer": True}}],
+            "value": ["--quickPlayMultiplayer", "${quickPlayMultiplayer}"],
+        },
     ]
     LEGACY_ARGS = ["--username", "${auth_player_name}"]
 
@@ -176,7 +209,9 @@ class JoinTests(unittest.TestCase):
                 assets_index="5",
                 assets_dir=root / "assets",
             )
-            cfg = Config(game_dir=str(root), username="Alex", memory_mb=1024, isolate_versions=False)
+            cfg = Config(
+                game_dir=str(root), username="Alex", memory_mb=1024, isolate_versions=False
+            )
             return build_command(resolved, cfg, java=None, join=join).argv
 
     def test_modern_uses_quick_play(self):

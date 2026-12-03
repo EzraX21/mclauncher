@@ -39,8 +39,9 @@ if "--checksum" in sys.argv:
             for chunk in iter(lambda: response.read(1 << 20), b""):
                 digest.update(chunk)
         checksum = digest.hexdigest()
-        text = re.sub(r"^sha256sums=\(.*\)$", f"sha256sums=('{checksum}')", text,
-                      flags=re.MULTILINE)
+        text = re.sub(
+            r"^sha256sums=\(.*\)$", f"sha256sums=('{checksum}')", text, flags=re.MULTILINE
+        )
         pkgbuild.write_text(text, encoding="utf-8")
 
 srcinfo = here / ".SRCINFO"
@@ -49,8 +50,12 @@ info = re.sub(r"^(\tpkgver = ).*$", rf"\g<1>{version}", info, flags=re.MULTILINE
 url_match = re.search(r'^url="([^"]+)"', text, re.MULTILINE)
 if url_match:
     source_url = f"{url_match.group(1)}/archive/v{version}.tar.gz"
-    info = re.sub(r"^(\tsource = ).*$",
-                  rf"\g<1>{package}-{version}.tar.gz::{source_url}", info, flags=re.MULTILINE)
+    info = re.sub(
+        r"^(\tsource = ).*$",
+        rf"\g<1>{package}-{version}.tar.gz::{source_url}",
+        info,
+        flags=re.MULTILINE,
+    )
 if checksum:
     info = re.sub(r"^(\tsha256sums = ).*$", rf"\g<1>{checksum}", info, flags=re.MULTILINE)
 srcinfo.write_text(info, encoding="utf-8")

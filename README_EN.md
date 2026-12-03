@@ -476,6 +476,20 @@ modpack import and export, shader/resource-pack version resolution,
 server lists and NBT, Server List Ping against a local fake server, DNS SRV packet parsing and fallbacks,
 modpacks, resources, crash analysis, Microsoft auth, TUI and GUI API; no network needed.
 
+Code style is enforced with ruff (config in `pyproject.toml`):
+
+```bash
+ruff check .              # lint
+ruff format .             # format
+ruff format --check .     # what CI runs
+```
+
+The frontend has its own jsdom smoke test that renders the built UI:
+
+```bash
+cd gui && npm test
+```
+
 ## Known limitations
 
 - Microsoft login was rejected by Mojang; only offline mode is supported

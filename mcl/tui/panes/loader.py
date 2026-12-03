@@ -117,8 +117,10 @@ class LoaderScreen(ModalScreen[tuple[str, str] | None]):
             return
         select.set_options([(item.label, item.version) for item in self.versions])
         select.disabled = False
-        preferred = next((item for item in self.versions if item.recommended),
-                         next((item for item in self.versions if item.stable), self.versions[0]))
+        preferred = next(
+            (item for item in self.versions if item.recommended),
+            next((item for item in self.versions if item.stable), self.versions[0]),
+        )
         select.value = preferred.version
         install.disabled = False
         install.variant = "success"

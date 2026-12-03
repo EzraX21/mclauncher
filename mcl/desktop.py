@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import subprocess
@@ -37,12 +38,20 @@ def icon_path() -> Path:
 def _refresh() -> None:
     apps = desktop_path().parent
     if shutil.which("update-desktop-database"):
-        subprocess.run(["update-desktop-database", str(apps)], check=False,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(
+            ["update-desktop-database", str(apps)],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
     icon_root = _data_home() / "icons" / "hicolor"
     if shutil.which("gtk-update-icon-cache") and icon_root.exists():
-        subprocess.run(["gtk-update-icon-cache", "-f", "-t", str(icon_root)], check=False,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(
+            ["gtk-update-icon-cache", "-f", "-t", str(icon_root)],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
 
 
 def install() -> tuple[Path, Path]:
@@ -68,10 +77,8 @@ def ensure() -> bool:
         return False
     if desktop_path().exists():
         if not icon_path().exists():
-            try:
+            with contextlib.suppress(OSError):
                 install()
-            except OSError:
-                pass
         return False
     try:
         install()

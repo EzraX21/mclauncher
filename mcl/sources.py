@@ -53,8 +53,9 @@ def _swap_host(url: str, base: str, prefix: str = "") -> str:
     parts = urlsplit(url)
     base_parts = urlsplit(base)
     base_path = base_parts.path.rstrip("/")
-    return urlunsplit(("https", base_parts.netloc, base_path + prefix + parts.path,
-                       parts.query, ""))
+    return urlunsplit(
+        ("https", base_parts.netloc, base_path + prefix + parts.path, parts.query, "")
+    )
 
 
 def _rank(official: str, mirrors: list[str], mode: str) -> list[str]:
@@ -69,8 +70,7 @@ def manifest_candidates(mode: str = "auto") -> list[str]:
     if not base:
         return [OFFICIAL_MANIFEST]
     if normalize_mode(mode) == "custom":
-        mirrors = [f"{base}/version_manifest_v2.json",
-                   f"{base}/mc/game/version_manifest_v2.json"]
+        mirrors = [f"{base}/version_manifest_v2.json", f"{base}/mc/game/version_manifest_v2.json"]
     else:
         mirrors = [f"{base}/mc/game/version_manifest_v2.json"]
     return _rank(OFFICIAL_MANIFEST, mirrors, mode)
@@ -92,10 +92,14 @@ def library_candidates(url: str, mode: str = "auto") -> list[str]:
     base = _mirror_base(mode)
     if not base:
         return [url]
-    return _rank(url, [
-        _swap_host(url, base, "/maven"),
-        _swap_host(url, base, "/libraries"),
-    ], mode)
+    return _rank(
+        url,
+        [
+            _swap_host(url, base, "/maven"),
+            _swap_host(url, base, "/libraries"),
+        ],
+        mode,
+    )
 
 
 def asset_candidates(url: str, mode: str = "auto") -> list[str]:
@@ -108,13 +112,18 @@ def asset_candidates(url: str, mode: str = "auto") -> list[str]:
 
 
 def java_index_candidates(mode: str = "auto") -> list[str]:
-    official = ("https://launchermeta.mojang.com/v1/products/java-runtime/"
-                "2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json")
+    official = (
+        "https://launchermeta.mojang.com/v1/products/java-runtime/"
+        "2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json"
+    )
     base = _mirror_base(mode)
     if not base:
         return [official]
-    return _rank(official, [f"{base}/v1/products/java-runtime/"
-                            "2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json"], mode)
+    return _rank(
+        official,
+        [f"{base}/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json"],
+        mode,
+    )
 
 
 def java_file_candidates(url: str, mode: str = "auto") -> list[str]:
@@ -141,9 +150,11 @@ def modrinth_candidates(url: str, mode: str = "auto") -> list[str]:
         return [url]
     if normalize_mode(mode) == "custom":
         return [url]
-    mirrored = url.replace("https://api.modrinth.com", f"{MOD_MIRROR}/modrinth", 1) \
-                  .replace("https://cdn.modrinth.com", MOD_MIRROR, 1) \
-                  .replace("https://staging-api.modrinth.com", f"{MOD_MIRROR}/modrinth", 1)
+    mirrored = (
+        url.replace("https://api.modrinth.com", f"{MOD_MIRROR}/modrinth", 1)
+        .replace("https://cdn.modrinth.com", MOD_MIRROR, 1)
+        .replace("https://staging-api.modrinth.com", f"{MOD_MIRROR}/modrinth", 1)
+    )
     return _rank(url, [mirrored], mode)
 
 

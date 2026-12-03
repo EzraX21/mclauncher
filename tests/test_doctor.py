@@ -22,8 +22,10 @@ class DoctorTests(unittest.TestCase):
             try:
                 cfg = Config(game_dir=str(Path(tmp) / "game"))
                 output = io.StringIO()
-                with contextlib.redirect_stdout(output), \
-                        mock.patch("mcl.doctor.find_all", return_value=[]):
+                with (
+                    contextlib.redirect_stdout(output),
+                    mock.patch("mcl.doctor.find_all", return_value=[]),
+                ):
                     code = doctor.run(SimpleNamespace(network=False), UI(color=False), cfg)
                 self.assertEqual(code, 0)
                 text = output.getvalue()
@@ -45,7 +47,16 @@ class DoctorTests(unittest.TestCase):
                 with mock.patch("mcl.doctor.find_all", return_value=[]):
                     data = doctor.report(cfg)
                 labels = [check["label"] for check in data["checks"]]
-                for expected in ("Python", "系统", "Textual", "配置文件", "游戏目录", "已装版本", "Java", "下载源"):
+                for expected in (
+                    "Python",
+                    "系统",
+                    "Textual",
+                    "配置文件",
+                    "游戏目录",
+                    "已装版本",
+                    "Java",
+                    "下载源",
+                ):
                     self.assertIn(expected, labels)
                 for check in data["checks"]:
                     self.assertIn(check["status"], ("ok", "warn", "bad", "info"))
@@ -61,8 +72,10 @@ class DoctorTests(unittest.TestCase):
     def test_report_counts_missing_textual(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Config(game_dir=str(Path(tmp) / "game"))
-            with mock.patch("mcl.doctor.find_all", return_value=[]), \
-                    mock.patch.dict("sys.modules", {"textual": None}):
+            with (
+                mock.patch("mcl.doctor.find_all", return_value=[]),
+                mock.patch.dict("sys.modules", {"textual": None}),
+            ):
                 data = doctor.report(cfg)
             textual = next(check for check in data["checks"] if check["label"] == "Textual")
             self.assertEqual(textual["status"], "bad")
@@ -76,7 +89,6 @@ class DoctorTests(unittest.TestCase):
             self.assertEqual(data["game_dir"], str(cfg.root()))
             self.assertEqual(data["license"], "GPL-3.0-or-later")
             self.assertTrue(data["repo"].startswith("https://github.com/"))
-
 
 
 if __name__ == "__main__":

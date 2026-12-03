@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import os
 import platform
-import shutil
 import sys
 from pathlib import Path
 
-from . import __version__, platforms, sources
+from . import __version__, sources
 from .config import Config, config_path
 from .java import find_all
 from .ui import UI
@@ -30,10 +29,20 @@ def report(cfg: Config) -> dict:
     checks: list[dict] = []
     problems = 0
 
-    checks.append({"label": "Python", "status": "info",
-                   "value": f"{sys.version.split()[0]}  ({sys.executable})"})
-    checks.append({"label": "系统", "status": "info",
-                   "value": f"{platform.system()} {platform.release()}  {platform.machine()}"})
+    checks.append(
+        {
+            "label": "Python",
+            "status": "info",
+            "value": f"{sys.version.split()[0]}  ({sys.executable})",
+        }
+    )
+    checks.append(
+        {
+            "label": "系统",
+            "status": "info",
+            "value": f"{platform.system()} {platform.release()}  {platform.machine()}",
+        }
+    )
 
     try:
         import textual
@@ -48,44 +57,68 @@ def report(cfg: Config) -> dict:
 
         checks.append({"label": "questionary", "status": "ok", "value": questionary.__version__})
     except ImportError:
-        checks.append({"label": "questionary", "status": "warn",
-                       "value": "未安装（--cli 交互菜单不可用，装 mcl[cli]）"})
+        checks.append(
+            {
+                "label": "questionary",
+                "status": "warn",
+                "value": "未安装（--cli 交互菜单不可用，装 mcl[cli]）",
+            }
+        )
 
     conf = config_path()
     if conf.exists():
         checks.append({"label": "配置文件", "status": "ok", "value": str(conf)})
     else:
-        checks.append({"label": "配置文件", "status": "info",
-                       "value": f"{conf}（还没有，保存设置时创建）"})
+        checks.append(
+            {"label": "配置文件", "status": "info", "value": f"{conf}（还没有，保存设置时创建）"}
+        )
 
     root = cfg.root()
     if root.exists():
         writable = _writable(root)
-        checks.append({"label": "游戏目录", "status": "ok" if writable else "bad",
-                       "value": f"{root}{'' if writable else '（不可写）'}"})
+        checks.append(
+            {
+                "label": "游戏目录",
+                "status": "ok" if writable else "bad",
+                "value": f"{root}{'' if writable else '（不可写）'}",
+            }
+        )
         if not writable:
             problems += 1
     else:
-        checks.append({"label": "游戏目录", "status": "info",
-                       "value": f"{root}（不存在，安装版本时创建）"})
+        checks.append(
+            {"label": "游戏目录", "status": "info", "value": f"{root}（不存在，安装版本时创建）"}
+        )
 
     versions = scan(root)
-    checks.append({"label": "已装版本", "status": "ok" if versions else "warn",
-                   "value": f"{len(versions)} 个"})
+    checks.append(
+        {
+            "label": "已装版本",
+            "status": "ok" if versions else "warn",
+            "value": f"{len(versions)} 个",
+        }
+    )
 
     # 探测给短超时：report() 在 HTTP 请求线程里跑，逐个探测每个都给 15 秒会堵住界面
     runtimes = find_all(cfg, timeout=5)
     # 没 Java 只是警告：mcl java install 能补，别把退出码弄成失败
-    checks.append({"label": "Java", "status": "ok" if runtimes else "warn",
-                   "value": "、".join(runtime.display for runtime in runtimes[:4]) or "没找到"})
+    checks.append(
+        {
+            "label": "Java",
+            "status": "ok" if runtimes else "warn",
+            "value": "、".join(runtime.display for runtime in runtimes[:4]) or "没找到",
+        }
+    )
 
     checks.append({"label": "下载源", "status": "info", "value": sources.describe(cfg.source)})
 
     return {
         "version": __version__,
         "checks": checks,
-        "java": [{"display": runtime.display, "path": str(runtime.path), "major": runtime.major}
-                 for runtime in runtimes],
+        "java": [
+            {"display": runtime.display, "path": str(runtime.path), "major": runtime.major}
+            for runtime in runtimes
+        ],
         "problems": problems,
     }
 

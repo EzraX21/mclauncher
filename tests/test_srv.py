@@ -16,18 +16,21 @@ def name_bytes(name: str) -> bytes:
     return out + b"\x00"
 
 
-def srv_response(question: str, records, flags: int = 0x8180,
-                 answer_type: int = srv.SRV_TYPE, ident: int = 0) -> bytes:
+def srv_response(
+    question: str, records, flags: int = 0x8180, answer_type: int = srv.SRV_TYPE, ident: int = 0
+) -> bytes:
     """拼一个 SRV 响应。records 是 [(priority, weight, port, target)]。"""
     question_part = name_bytes(question) + struct.pack(">HH", srv.SRV_TYPE, srv.DNS_CLASS_IN)
     answers = b""
     for priority, weight, port, target in records:
-        if isinstance(target, bytes):  # 允许直接塞压缩指针
-            target_part = target
-        else:
-            target_part = name_bytes(target)
+        # 允许直接塞压缩指针
+        target_part = target if isinstance(target, bytes) else name_bytes(target)
         rdata = struct.pack(">HHH", priority, weight, port) + target_part
-        answers += b"\xc0\x0c" + struct.pack(">HHIH", answer_type, srv.DNS_CLASS_IN, 300, len(rdata)) + rdata
+        answers += (
+            b"\xc0\x0c"
+            + struct.pack(">HHIH", answer_type, srv.DNS_CLASS_IN, 300, len(rdata))
+            + rdata
+        )
     return struct.pack(">HHHHHH", ident, flags, 1, len(records), 0, 0) + question_part + answers
 
 
@@ -53,9 +56,11 @@ class FakeResolver:
 class QueryBytesTests(unittest.TestCase):
     def test_build_query_is_a_well_formed_srv_question(self):
         packet = srv.build_query("Example.COM.", 0x1234)
-        expected = (struct.pack(">HHHHHH", 0x1234, 0x0100, 1, 0, 0, 0)
-                    + name_bytes("_minecraft._tcp.example.com")
-                    + struct.pack(">HH", 33, 1))
+        expected = (
+            struct.pack(">HHHHHH", 0x1234, 0x0100, 1, 0, 0, 0)
+            + name_bytes("_minecraft._tcp.example.com")
+            + struct.pack(">HH", 33, 1)
+        )
         self.assertEqual(packet, expected)
 
     def test_service_name_normalises_input(self):
@@ -83,7 +88,9 @@ class ParseTests(unittest.TestCase):
             srv.parse_response(bytes(body), 0)
 
     def test_mismatched_id_is_rejected(self):
-        data = srv_response("_minecraft._tcp.example.com", [(0, 5, 25565, "a.example.com")], ident=7)
+        data = srv_response(
+            "_minecraft._tcp.example.com", [(0, 5, 25565, "a.example.com")], ident=7
+        )
         with self.assertRaises(srv.SrvError):
             srv.parse_response(data, ident=8)
 
@@ -93,8 +100,9 @@ class ParseTests(unittest.TestCase):
             srv.parse_response(data, 0)
 
     def test_non_srv_answer_is_ignored(self):
-        data = srv_response("_minecraft._tcp.example.com",
-                            [(0, 5, 25565, "a.example.com")], answer_type=5)  # CNAME
+        data = srv_response(
+            "_minecraft._tcp.example.com", [(0, 5, 25565, "a.example.com")], answer_type=5
+        )  # CNAME
         self.assertEqual(srv.parse_response(data, 0), [])
 
     def test_no_answer_is_empty_list(self):
@@ -112,7 +120,9 @@ class PickTests(unittest.TestCase):
         self.assertEqual(srv.pick(records), ("heavy.example.com", 25566))
 
     def test_target_with_trailing_dot_is_cleaned(self):
-        self.assertEqual(srv.pick([(0, 0, "play.example.com.", 25565)]), ("play.example.com", 25565))
+        self.assertEqual(
+            srv.pick([(0, 0, "play.example.com.", 25565)]), ("play.example.com", 25565)
+        )
 
     def test_empty_or_portless_records_are_ignored(self):
         self.assertIsNone(srv.pick([]))
@@ -136,14 +146,18 @@ class ResolveTests(unittest.TestCase):
     def test_resolves_minecraft_service(self):
         question = srv.service_name("example.com")
         self.fake.response_factory = lambda ident: srv_response(
-            question, [(0, 0, 25566, "play.example.com")], ident=ident)
+            question, [(0, 0, 25566, "play.example.com")], ident=ident
+        )
         self.assertEqual(srv.resolve("example.com"), ("play.example.com", 25566))
-        self.assertEqual(self.fake.calls, [("udp", "192.0.2.1", b"\x0a_minecraft\x04_tcp\x07example\x03com")])
+        self.assertEqual(
+            self.fake.calls, [("udp", "192.0.2.1", b"\x0a_minecraft\x04_tcp\x07example\x03com")]
+        )
 
     def test_result_is_cached_and_clear_cache_resets_it(self):
         question = srv.service_name("example.com")
         self.fake.response_factory = lambda ident: srv_response(
-            question, [(0, 0, 25566, "play.example.com")], ident=ident)
+            question, [(0, 0, 25566, "play.example.com")], ident=ident
+        )
         srv.resolve("example.com")
         srv.resolve("example.com")
         self.assertEqual(len(self.fake.calls), 1)
@@ -155,25 +169,29 @@ class ResolveTests(unittest.TestCase):
         question = srv.service_name("example.com")
 
         def factory(ident):
-            return srv_response(question, [(0, 0, 25566, "play.example.com")],
-                                flags=0x8380, ident=ident)  # TC + RD + QR
+            return srv_response(
+                question, [(0, 0, 25566, "play.example.com")], flags=0x8380, ident=ident
+            )  # TC + RD + QR
 
         self.fake.response_factory = factory
         self.assertEqual(srv.resolve("example.com"), ("play.example.com", 25566))
         self.assertEqual([call[0] for call in self.fake.calls], ["udp", "tcp"])
 
     def test_missing_record_is_none(self):
-        self.fake.response_factory = lambda ident: srv_response(srv.service_name("example.com"), [], ident=ident)
+        self.fake.response_factory = lambda ident: srv_response(
+            srv.service_name("example.com"), [], ident=ident
+        )
         self.assertIsNone(srv.resolve("example.com"))
 
     def test_dns_error_is_none_not_exception(self):
         self.fake.response_factory = lambda ident: srv_response(
-            srv.service_name("example.com"), [], flags=0x8183, ident=ident)  # NXDOMAIN
+            srv.service_name("example.com"), [], flags=0x8183, ident=ident
+        )  # NXDOMAIN
         self.assertIsNone(srv.resolve("example.com"))
 
     def test_network_failure_is_none_not_exception(self):
         def boom(server, packet, timeout):
-            raise socket.timeout("no dns here")
+            raise TimeoutError("no dns here")
 
         srv._udp_exchange = boom
         self.assertIsNone(srv.resolve("example.com"))
@@ -190,14 +208,17 @@ class ResolveTests(unittest.TestCase):
 
 class NameserverTests(unittest.TestCase):
     def test_split_filters_junk_and_accepts_lists(self):
-        self.assertEqual(srv._split_nameservers("1.1.1.1, 8.8.8.8 2001:4860:4860::8888 bogus"),
-                         ["1.1.1.1", "8.8.8.8", "2001:4860:4860::8888"])
+        self.assertEqual(
+            srv._split_nameservers("1.1.1.1, 8.8.8.8 2001:4860:4860::8888 bogus"),
+            ["1.1.1.1", "8.8.8.8", "2001:4860:4860::8888"],
+        )
 
     def test_nameservers_returns_list_without_raising(self):
         self.assertIsInstance(srv.nameservers(), list)
 
     def test_env_override_wins(self):
         import os
+
         old = os.environ.get("MCL_DNS_SERVER")
         os.environ["MCL_DNS_SERVER"] = "192.0.2.53"
         try:

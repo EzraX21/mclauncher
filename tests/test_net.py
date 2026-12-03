@@ -51,8 +51,10 @@ class CancelTests(unittest.TestCase):
         event = threading.Event()
         event.set()
         with tempfile.TemporaryDirectory() as directory:
-            tasks = [DownloadTask(f"https://example.invalid/{i}.jar", Path(directory) / f"{i}.jar")
-                     for i in range(3)]
+            tasks = [
+                DownloadTask(f"https://example.invalid/{i}.jar", Path(directory) / f"{i}.jar")
+                for i in range(3)
+            ]
             result = run_tasks(tasks, jobs=2, cancel=event)
         self.assertTrue(result.cancelled)
         self.assertEqual(result.errors, [])

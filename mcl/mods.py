@@ -36,18 +36,32 @@ def read_metadata(path: Path) -> dict:
             names = set(archive.namelist())
             if "fabric.mod.json" in names:
                 data = json.loads(archive.read("fabric.mod.json").decode("utf-8"))
-                return {"id": data.get("id"), "title": data.get("name"), "version": data.get("version")}
+                return {
+                    "id": data.get("id"),
+                    "title": data.get("name"),
+                    "version": data.get("version"),
+                }
             if "quilt.mod.json" in names:
                 data = json.loads(archive.read("quilt.mod.json").decode("utf-8"))
                 loader = data.get("quilt_loader") or {}
-                meta = (loader.get("metadata") or {})
-                return {"id": loader.get("id"), "title": meta.get("name"), "version": loader.get("version")}
+                meta = loader.get("metadata") or {}
+                return {
+                    "id": loader.get("id"),
+                    "title": meta.get("name"),
+                    "version": loader.get("version"),
+                }
             if "META-INF/mods.toml" in names:
                 text = archive.read("META-INF/mods.toml").decode("utf-8", "replace")
+
                 def grab(key):
                     match = re.search(rf'^\s*{key}\s*=\s*"([^"]*)"', text, re.MULTILINE)
                     return match.group(1) if match else None
-                return {"id": grab("modId"), "title": grab("displayName"), "version": grab("version")}
+
+                return {
+                    "id": grab("modId"),
+                    "title": grab("displayName"),
+                    "version": grab("version"),
+                }
     except (OSError, zipfile.BadZipFile, json.JSONDecodeError, KeyError):
         return {}
     return {}
@@ -64,14 +78,16 @@ def list_mods(mods_dir: Path) -> list[LocalMod]:
             continue
         meta = read_metadata(path)
         enabled = path.name.endswith(".jar")
-        mods.append(LocalMod(
-            path=path,
-            enabled=enabled,
-            size=path.stat().st_size,
-            mod_id=meta.get("id"),
-            title=meta.get("title"),
-            version=meta.get("version"),
-        ))
+        mods.append(
+            LocalMod(
+                path=path,
+                enabled=enabled,
+                size=path.stat().st_size,
+                mod_id=meta.get("id"),
+                title=meta.get("title"),
+                version=meta.get("version"),
+            )
+        )
     return mods
 
 

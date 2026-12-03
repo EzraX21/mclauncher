@@ -29,10 +29,15 @@ def run(args, ui: UI, cfg: Config) -> int:
         ui.note(f"使用 {runtime.display}")
 
     version_id = prompts.spinner(
-        ui, f"安装 {args.name} 到 {args.game}",
+        ui,
+        f"安装 {args.name} 到 {args.game}",
         lambda: loaders.install(
-            args.name, args.game, cfg.root(), args.loader_version,
-            source=cfg.source, java=java,
+            args.name,
+            args.game,
+            cfg.root(),
+            args.loader_version,
+            source=cfg.source,
+            java=java,
         ),
     )
     ui.ok(f"已创建版本 {version_id}")

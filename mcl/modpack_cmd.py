@@ -17,15 +17,18 @@ def run(args, ui: UI, cfg: Config) -> int:
     path = getattr(args, "file", None)
     if action == "info":
         info = modpacks.inspect(path)
-        ui.box("整合包信息", [
-            ("名称", info.name),
-            ("版本", info.version or "—"),
-            ("格式", info.format),
-            ("Minecraft", info.minecraft or "—"),
-            ("加载器", f"{info.loader} {info.loader_version}".strip()),
-            ("文件数", str(len(info.files))),
-            ("overrides", str(len(info.overrides) + len(info.client_overrides))),
-        ])
+        ui.box(
+            "整合包信息",
+            [
+                ("名称", info.name),
+                ("版本", info.version or "—"),
+                ("格式", info.format),
+                ("Minecraft", info.minecraft or "—"),
+                ("加载器", f"{info.loader} {info.loader_version}".strip()),
+                ("文件数", str(len(info.files))),
+                ("overrides", str(len(info.overrides) + len(info.client_overrides))),
+            ],
+        )
         if info.needs_curseforge_key:
             ui.warn("CurseForge 整合包需要 API key")
         return 0
@@ -37,7 +40,9 @@ def run(args, ui: UI, cfg: Config) -> int:
         output = getattr(args, "output", None)
         try:
             result = modpacks.export(
-                cfg, version_id, dest=Path(output).expanduser() if output else None,
+                cfg,
+                version_id,
+                dest=Path(output).expanduser() if output else None,
                 name=getattr(args, "name", None),
                 include_saves=bool(getattr(args, "with_saves", False)),
             )
@@ -47,18 +52,22 @@ def run(args, ui: UI, cfg: Config) -> int:
         for warning in result["warnings"]:
             ui.warn(warning)
         ui.ok(f"已导出 {result['files']} 个文件")
-        ui.box("整合包", [
-            ("文件", result["path"]),
-            ("名称", result["name"]),
-            ("Minecraft", result["game"]),
-            ("加载器", f"{result['loader']} {result['loader_version']}".strip()),
-            ("大小", f"{result['size'] / 1048576:.1f} MB"),
-        ])
+        ui.box(
+            "整合包",
+            [
+                ("文件", result["path"]),
+                ("名称", result["name"]),
+                ("Minecraft", result["game"]),
+                ("加载器", f"{result['loader']} {result['loader_version']}".strip()),
+                ("大小", f"{result['size'] / 1048576:.1f} MB"),
+            ],
+        )
         return 0
     if action == "install":
         try:
-            version_id = modpacks.install(path, cfg, name=getattr(args, "name", None),
-                                          on_log=ui.note)
+            version_id = modpacks.install(
+                path, cfg, name=getattr(args, "name", None), on_log=ui.note
+            )
         except modpacks.PackError as exc:
             ui.error(str(exc))
             return 1

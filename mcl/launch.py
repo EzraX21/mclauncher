@@ -36,7 +36,7 @@ class LaunchCommand:
 
 
 def offline_uuid(username: str) -> str:
-    digest = hashlib.md5(f"OfflinePlayer:{username}".encode("utf-8")).digest()
+    digest = hashlib.md5(f"OfflinePlayer:{username}".encode()).digest()
     raw = bytearray(digest)
     raw[6] = (raw[6] & 0x0F) | 0x30
     raw[8] = (raw[8] & 0x3F) | 0x80
@@ -127,18 +127,28 @@ def ensure_libraries(
         classifier = native_classifier(library)
         native_path = native_jar(library, root)
         if native_path is not None and not native_path.exists():
-            entry = ((library.get("downloads") or {}).get("classifiers") or {}).get(classifier or "")
+            entry = ((library.get("downloads") or {}).get("classifiers") or {}).get(
+                classifier or ""
+            )
             if entry:
                 candidates = sources.library_candidates(entry["url"], source)
-                tasks.append(DownloadTask(candidates[0], native_path, entry.get("sha1"),
-                                          entry.get("size"), tuple(candidates[1:])))
+                tasks.append(
+                    DownloadTask(
+                        candidates[0],
+                        native_path,
+                        entry.get("sha1"),
+                        entry.get("size"),
+                        tuple(candidates[1:]),
+                    )
+                )
             elif library.get("url"):
                 try:
                     name = f"{library['name']}:{classifier}"
                     url = library["url"].rstrip("/") + "/" + maven_path(name)
                     candidates = sources.library_candidates(url, source)
-                    tasks.append(DownloadTask(candidates[0], native_path, None, None,
-                                              tuple(candidates[1:])))
+                    tasks.append(
+                        DownloadTask(candidates[0], native_path, None, None, tuple(candidates[1:]))
+                    )
                 except ValueError:
                     pass
 
@@ -160,7 +170,9 @@ def prepare_natives(resolved: Resolved, root: Path) -> Path:
         jar = native_jar(library, root)
         if jar is None or not jar.exists():
             continue
-        excludes = [item.get("pattern") for item in ((library.get("extract") or {}).get("exclude") or [])]
+        excludes = [
+            item.get("pattern") for item in ((library.get("extract") or {}).get("exclude") or [])
+        ]
         try:
             with zipfile.ZipFile(jar) as archive:
                 for member in archive.namelist():
@@ -236,7 +248,7 @@ def build_command(
     join: Optional[tuple[str, int]] = None,
 ) -> LaunchCommand:
     features = features or {}
-    join_host = (join[0].strip() if join else "")
+    join_host = join[0].strip() if join else ""
     join_port = int(join[1]) if join else 0
     if join_host:
         # 1.20+ 的版本 JSON 里带 --quickPlayMultiplayer，由这个 feature 打开；
@@ -335,7 +347,9 @@ def build_command(
         argv += build_arguments(game_entries, context, features, command.warnings)
     else:
         legacy = resolved.data.get("minecraftArguments", "")
-        argv += build_arguments(legacy.split() if legacy else [], context, features, command.warnings)
+        argv += build_arguments(
+            legacy.split() if legacy else [], context, features, command.warnings
+        )
 
     argv += _extra_args(options.get("game_args") or "", "游戏参数", command.warnings)
 

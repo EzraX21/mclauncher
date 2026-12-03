@@ -44,8 +44,7 @@ def is_newer(latest: str, current: str) -> bool:
 def _fetch_latest(timeout: float = 8.0) -> dict:
     request = urllib.request.Request(
         LATEST_API,
-        headers={"Accept": "application/vnd.github+json",
-                 "User-Agent": "mcl-update-check"},
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "mcl-update-check"},
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -54,8 +53,7 @@ def _fetch_latest(timeout: float = 8.0) -> dict:
         raise UpdateError(f"查不到最新版本：{exc}") from exc
 
 
-def check(current: str, fetch: Optional[Callable[[], dict]] = None,
-          timeout: float = 8.0) -> dict:
+def check(current: str, fetch: Optional[Callable[[], dict]] = None, timeout: float = 8.0) -> dict:
     """返回当前版本 / 最新版本 / 是否有更新。查不到就抛 UpdateError。"""
     payload = (fetch or (lambda: _fetch_latest(timeout)))()
     tag = str(payload.get("tag_name") or "").strip()
@@ -65,8 +63,13 @@ def check(current: str, fetch: Optional[Callable[[], dict]] = None,
     for asset in payload.get("assets") or []:
         name = asset.get("name")
         if name:
-            assets.append({"name": str(name), "size": asset.get("size") or 0,
-                           "url": str(asset.get("browser_download_url") or "")})
+            assets.append(
+                {
+                    "name": str(name),
+                    "size": asset.get("size") or 0,
+                    "url": str(asset.get("browser_download_url") or ""),
+                }
+            )
     body = str(payload.get("body") or "")
     return {
         "current": current,

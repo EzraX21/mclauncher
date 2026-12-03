@@ -42,8 +42,9 @@ class JavaRuntime:
 
 def available_components() -> list[dict]:
     """Mojang 能直接下的 Java 主版本（给界面列按钮用）。"""
-    return [{"major": major, "component": component}
-            for major, component in sorted(_COMPONENTS.items())]
+    return [
+        {"major": major, "component": component} for major, component in sorted(_COMPONENTS.items())
+    ]
 
 
 def parse_version(text: str) -> Optional[tuple[str, int]]:
@@ -53,10 +54,7 @@ def parse_version(text: str) -> Optional[tuple[str, int]]:
     version = match.group(1)
     parts = re.split(r"[._+-]", version)
     try:
-        if parts[0] == "1" and len(parts) > 1:
-            major = int(parts[1])
-        else:
-            major = int(parts[0])
+        major = int(parts[1]) if parts[0] == "1" and len(parts) > 1 else int(parts[0])
     except (ValueError, IndexError):
         return None
     return version, major
@@ -68,7 +66,9 @@ def probe(path: Path, timeout: int = 15) -> Optional[JavaRuntime]:
     try:
         completed = subprocess.run(
             [str(path), "-version"],
-            capture_output=True, text=True, timeout=timeout,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -145,10 +145,13 @@ def pick_exact(runtimes: Iterable[JavaRuntime], required: int) -> Optional[JavaR
     return next((runtime for runtime in runtimes if runtime.major == required), None)
 
 
-def ensure_java(cfg: Config, required: Optional[int],
-                on_phase: Optional[Callable[[str, int, int], object]] = None,
-                note: Optional[Callable[[str], None]] = None,
-                source: Optional[str] = None) -> JavaRuntime:
+def ensure_java(
+    cfg: Config,
+    required: Optional[int],
+    on_phase: Optional[Callable[[str, int, int], object]] = None,
+    note: Optional[Callable[[str], None]] = None,
+    source: Optional[str] = None,
+) -> JavaRuntime:
     """挑主版本号匹配的 Java；没有就下对应的 Mojang 运行时。
 
     不会拿 Java 21 去启动要求 Java 8 的版本——老版本会直接崩。
@@ -167,8 +170,9 @@ def ensure_java(cfg: Config, required: Optional[int],
     if note:
         note(f"缺少 Java {required}，正在从 Mojang 下载 {component} …")
     try:
-        path = install_runtime(component, cfg.root(), jobs=cfg.jobs, on_phase=on_phase,
-                               source=source or cfg.source)
+        path = install_runtime(
+            component, cfg.root(), jobs=cfg.jobs, on_phase=on_phase, source=source or cfg.source
+        )
     except Exception as exc:  # noqa: BLE001 - 下载失败时退回最接近的版本并提示
         fallback = pick(runtimes, required)
         if fallback is not None and (required is None or fallback.major >= required):
@@ -240,15 +244,29 @@ def install_runtime(
         destination = target / relative
         if raw:
             candidates = sources.java_file_candidates(raw["url"], source)
-            tasks.append(DownloadTask(candidates[0], destination, raw.get("sha1"), raw.get("size"),
-                                      tuple(candidates[1:])))
+            tasks.append(
+                DownloadTask(
+                    candidates[0],
+                    destination,
+                    raw.get("sha1"),
+                    raw.get("size"),
+                    tuple(candidates[1:]),
+                )
+            )
         else:
             lzma_entry = downloads.get("lzma")
             if lzma_entry:
                 archive = target / (relative + ".lzma")
                 candidates = sources.java_file_candidates(lzma_entry["url"], source)
-                tasks.append(DownloadTask(candidates[0], archive, lzma_entry.get("sha1"),
-                                          lzma_entry.get("size"), tuple(candidates[1:])))
+                tasks.append(
+                    DownloadTask(
+                        candidates[0],
+                        archive,
+                        lzma_entry.get("sha1"),
+                        lzma_entry.get("size"),
+                        tuple(candidates[1:]),
+                    )
+                )
                 compressed.append((archive, destination))
         if info.get("executable"):
             executables.append(relative)

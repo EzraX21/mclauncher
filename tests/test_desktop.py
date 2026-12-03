@@ -4,13 +4,13 @@ import os
 import sys
 import tempfile
 import unittest
-from pathlib import Path
 
 from mcl import desktop
 
 # 桌面启动项只会写 Linux 的 .desktop / XDG 目录；Windows/macOS 上产品自己也明确报错
-LINUX_ONLY = unittest.skipUnless(os.name != "nt" and sys.platform.startswith("linux"),
-                                 "桌面启动项只支持 Linux")
+LINUX_ONLY = unittest.skipUnless(
+    os.name != "nt" and sys.platform.startswith("linux"), "桌面启动项只支持 Linux"
+)
 
 
 class DesktopTests(unittest.TestCase):

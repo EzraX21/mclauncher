@@ -5,24 +5,29 @@ from __future__ import annotations
 import sys
 import time
 from pathlib import Path
-from typing import Optional
 
-from .config import Config
-from .installer import PlanError, build_plan, execute
-from .manifest import ApiError, Manifest, fetch_json
-from .progress import ProgressReporter, human_size, human_time
 from . import prompts, sources
+from .config import Config
+from .installer import build_plan, execute
+from .manifest import Manifest, fetch_json
+from .progress import ProgressReporter, human_size, human_time
 from .ui import UI
 
 
 def print_summary(ui: UI, plan, jobs: int, source: str = "auto") -> None:
     version_json = plan.version_json
     rows = [
-        ("版本", f"{plan.version_id}   ({version_json.get('type', 'release')}, {version_json.get('releaseTime', '')[:10]})"),
+        (
+            "版本",
+            f"{plan.version_id}   ({version_json.get('type', 'release')}, {version_json.get('releaseTime', '')[:10]})",
+        ),
         ("目录", str(plan.root)),
         ("文件", f"{len(plan.version_tasks)} 个版本文件 + {len(plan.asset_tasks)} 个资源文件"),
         ("体积", human_size(plan.total_bytes)),
-        ("Java", f"需要 Java {plan.java_major}+（会尝试复用或下载）" if plan.java_major else "未知"),
+        (
+            "Java",
+            f"需要 Java {plan.java_major}+（会尝试复用或下载）" if plan.java_major else "未知",
+        ),
         ("并发", f"{jobs} 线程"),
         ("下载源", sources.describe(source)),
     ]
@@ -34,12 +39,13 @@ def print_next_steps(ui: UI, plan) -> None:
     ui.info("1. 在 PCL 里「导入已有游戏」指向这个目录，或者")
     ui.info(f"2. 直接用本工具启动：mcl launch {plan.version_id}")
     if plan.java_major:
-        ui.note(f"启动需要 Java {plan.java_major}+，没有的话可以让我从 Mojang 下（java install {plan.java_major}）。")
+        ui.note(
+            f"启动需要 Java {plan.java_major}+，没有的话可以让我从 Mojang 下（java install {plan.java_major}）。"
+        )
 
 
 def run(args, ui: UI, cfg: Config) -> int:
-    manifest = prompts.spinner(ui, "读取 Mojang 版本清单",
-                               lambda: Manifest.load(cfg.source))
+    manifest = prompts.spinner(ui, "读取 Mojang 版本清单", lambda: Manifest.load(cfg.source))
 
     if args.list:
         ui.title("官方版本清单")
@@ -60,8 +66,9 @@ def run(args, ui: UI, cfg: Config) -> int:
     else:
         raise prompts.PromptsUnavailable("非交互终端：请给版本号，或加 -y 用最新正式版")
 
-    version_json = prompts.spinner(ui, f"读取 {entry.id} 的元数据",
-                                   lambda: manifest.version_json(entry))
+    version_json = prompts.spinner(
+        ui, f"读取 {entry.id} 的元数据", lambda: manifest.version_json(entry)
+    )
 
     if args.directory:
         root = Path(args.directory).expanduser().resolve()
@@ -80,9 +87,11 @@ def run(args, ui: UI, cfg: Config) -> int:
         return cache[url]
 
     full_plan = prompts.spinner(
-        ui, "生成下载计划",
-        lambda: build_plan(version_json, root, with_assets=True, index_loader=index_loader,
-                           source=cfg.source),
+        ui,
+        "生成下载计划",
+        lambda: build_plan(
+            version_json, root, with_assets=True, index_loader=index_loader, source=cfg.source
+        ),
     )
 
     if args.assets is None:
@@ -90,8 +99,11 @@ def run(args, ui: UI, cfg: Config) -> int:
     else:
         with_assets = args.assets
 
-    plan = full_plan if with_assets else build_plan(
-        version_json, root, with_assets=False, source=cfg.source)
+    plan = (
+        full_plan
+        if with_assets
+        else build_plan(version_json, root, with_assets=False, source=cfg.source)
+    )
 
     jobs = args.jobs
     if jobs is None:
@@ -138,7 +150,9 @@ def run(args, ui: UI, cfg: Config) -> int:
         ui.warn("直接重跑同一条命令即可续传，校验通过的文件不会重下。")
         return 1
 
-    ui.ok(f"完成：{plan.version_id}，{plan.total_files} 个文件，{human_size(result.downloaded_bytes)} 新下载")
+    ui.ok(
+        f"完成：{plan.version_id}，{plan.total_files} 个文件，{human_size(result.downloaded_bytes)} 新下载"
+    )
     ui.kv("耗时", human_time(elapsed))
     ui.kv("位置", str(plan.root))
     if result.skipped_files:

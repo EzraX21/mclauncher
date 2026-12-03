@@ -1,11 +1,10 @@
 """规则匹配与平台选择的单元测试（不需要网络）。"""
 
 import unittest
-
-from mcl.rules import dedupe, is_allowed, rule_matches
-from mcl.net import DownloadTask
 from pathlib import Path
 
+from mcl.net import DownloadTask
+from mcl.rules import dedupe, is_allowed, rule_matches
 
 LINUX = {"name": "linux", "version": "6.1.0"}
 WINDOWS = {"name": "windows", "version": "10"}
@@ -22,10 +21,12 @@ class RuleTests(unittest.TestCase):
         self.assertFalse(is_allowed(lib, {}, LINUX))
 
     def test_disallow_wins_when_matched_later(self):
-        lib = {"rules": [
-            {"action": "allow"},
-            {"action": "disallow", "os": {"name": "osx"}},
-        ]}
+        lib = {
+            "rules": [
+                {"action": "allow"},
+                {"action": "disallow", "os": {"name": "osx"}},
+            ]
+        }
         self.assertTrue(is_allowed(lib, {}, LINUX))
         self.assertFalse(is_allowed(lib, {}, MACOS))
 

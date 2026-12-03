@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import http.client
 import os
@@ -34,7 +35,9 @@ def _connection(url: str):
     pool = _pool()
     connection = pool.get(key)
     if connection is None:
-        factory = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+        factory = (
+            http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+        )
         connection = factory(parts.netloc, timeout=60)
         pool[key] = connection
     path = parts.path or "/"
@@ -47,10 +50,8 @@ def _drop(url: str) -> None:
     parts = urllib.parse.urlsplit(url)
     connection = _pool().pop((parts.scheme, parts.netloc), None)
     if connection is not None:
-        try:
+        with contextlib.suppress(OSError):
             connection.close()
-        except OSError:
-            pass
 
 
 def _stream_keepalive(url: str, handle, cancel: Optional[threading.Event] = None) -> int:
@@ -146,13 +147,16 @@ def _looks_installed(task: DownloadTask, force: bool) -> bool:
         return False
     if task.size is not None and task.dest.stat().st_size != task.size:
         return False
-    if task.sha1 is None and task.size is None and task.dest.stat().st_size == 0:
-        return False
-    return True
+    return not (task.sha1 is None and task.size is None and task.dest.stat().st_size == 0)
 
 
-def download(task: DownloadTask, retries: int = 3, force: bool = False, timeout: int = 60,
-             cancel: Optional[threading.Event] = None) -> int:
+def download(
+    task: DownloadTask,
+    retries: int = 3,
+    force: bool = False,
+    timeout: int = 60,
+    cancel: Optional[threading.Event] = None,
+) -> int:
     """下载单个文件，返回实际写入字节数；已存在且校验通过时返回 0。
 
     url 失败会依次尝试 alternates（镜像 / 官方互为备份）。
@@ -219,7 +223,6 @@ def run_tasks(
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         futures = {pool.submit(work, task): task for task in tasks}
         for future in as_completed(futures):
-            task = futures[future]
             try:
                 written = future.result()
             except Cancelled:

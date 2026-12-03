@@ -55,8 +55,12 @@ class PackInfo:
 
 
 def _loader_from_dependencies(deps: dict) -> tuple[str, str]:
-    for key, loader in (("fabric-loader", "fabric"), ("quilt-loader", "quilt"),
-                        ("forge", "forge"), ("neoforge", "neoforge")):
+    for key, loader in (
+        ("fabric-loader", "fabric"),
+        ("quilt-loader", "quilt"),
+        ("forge", "forge"),
+        ("neoforge", "neoforge"),
+    ):
         if deps.get(key):
             return loader, str(deps[key])
     return "vanilla", ""
@@ -100,17 +104,32 @@ def _inspect_modrinth(path: Path, archive: zipfile.ZipFile) -> PackInfo:
         if not downloads:
             continue
         hashes = entry.get("hashes") or {}
-        files.append(PackFile(path=path_text, urls=downloads,
-                              sha1=hashes.get("sha1"), size=entry.get("fileSize")))
-    overrides = sorted(name[len("overrides/"):] for name in archive.namelist()
-                       if name.startswith("overrides/") and not name.endswith("/"))
-    client = sorted(name[len("client-overrides/"):] for name in archive.namelist()
-                    if name.startswith("client-overrides/") and not name.endswith("/"))
+        files.append(
+            PackFile(
+                path=path_text, urls=downloads, sha1=hashes.get("sha1"), size=entry.get("fileSize")
+            )
+        )
+    overrides = sorted(
+        name[len("overrides/") :]
+        for name in archive.namelist()
+        if name.startswith("overrides/") and not name.endswith("/")
+    )
+    client = sorted(
+        name[len("client-overrides/") :]
+        for name in archive.namelist()
+        if name.startswith("client-overrides/") and not name.endswith("/")
+    )
     return PackInfo(
-        path=path, format="modrinth", name=str(index.get("name") or path.stem),
-        version=str(index.get("versionId") or ""), minecraft=minecraft,
-        loader=loader, loader_version=loader_version, files=files,
-        overrides=overrides, client_overrides=client,
+        path=path,
+        format="modrinth",
+        name=str(index.get("name") or path.stem),
+        version=str(index.get("versionId") or ""),
+        minecraft=minecraft,
+        loader=loader,
+        loader_version=loader_version,
+        files=files,
+        overrides=overrides,
+        client_overrides=client,
     )
 
 
@@ -119,7 +138,7 @@ def _inspect_curseforge(path: Path, archive: zipfile.ZipFile) -> PackInfo:
         manifest = json.loads(archive.read("manifest.json").decode("utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise PackError("manifest.json 解析失败") from exc
-    minecraft = (manifest.get("minecraft") or {})
+    minecraft = manifest.get("minecraft") or {}
     loaders_list = minecraft.get("modLoaders") or []
     loader, loader_version = "vanilla", ""
     if loaders_list:
@@ -127,20 +146,33 @@ def _inspect_curseforge(path: Path, archive: zipfile.ZipFile) -> PackInfo:
         for name in ("forge", "neoforge", "fabric", "quilt"):
             if raw.lower().startswith(name + "-"):
                 loader = "neoforge" if raw.lower().startswith("neoforge-") else name
-                loader_version = raw[len(name) + 1:]
+                loader_version = raw[len(name) + 1 :]
                 break
-    overrides = sorted(name[len("overrides/"):] for name in archive.namelist()
-                       if name.startswith("overrides/") and not name.endswith("/"))
-    files = [PackFile(path="", project_id=int(entry.get("projectID", 0)),
-                      file_id=int(entry.get("fileID", 0)),
-                      required=bool(entry.get("required", True)))
-             for entry in manifest.get("files") or []
-             if entry.get("projectID") and entry.get("fileID")]
+    overrides = sorted(
+        name[len("overrides/") :]
+        for name in archive.namelist()
+        if name.startswith("overrides/") and not name.endswith("/")
+    )
+    files = [
+        PackFile(
+            path="",
+            project_id=int(entry.get("projectID", 0)),
+            file_id=int(entry.get("fileID", 0)),
+            required=bool(entry.get("required", True)),
+        )
+        for entry in manifest.get("files") or []
+        if entry.get("projectID") and entry.get("fileID")
+    ]
     return PackInfo(
-        path=path, format="curseforge", name=str(manifest.get("name") or path.stem),
+        path=path,
+        format="curseforge",
+        name=str(manifest.get("name") or path.stem),
         version=str(manifest.get("version") or ""),
-        minecraft=str(minecraft.get("version") or ""), loader=loader,
-        loader_version=loader_version, files=files, overrides=overrides,
+        minecraft=str(minecraft.get("version") or ""),
+        loader=loader,
+        loader_version=loader_version,
+        files=files,
+        overrides=overrides,
         needs_curseforge_key=bool(files),
     )
 
@@ -163,8 +195,7 @@ def _instance_name(base: str, root: Path) -> str:
     return candidate
 
 
-def _ensure_base(cfg: Config, minecraft: str, on_log: Callable[[str], None],
-                 on_phase=None) -> None:
+def _ensure_base(cfg: Config, minecraft: str, on_log: Callable[[str], None], on_phase=None) -> None:
     target = cfg.root() / "versions" / minecraft / f"{minecraft}.json"
     if target.exists():
         return
@@ -172,21 +203,27 @@ def _ensure_base(cfg: Config, minecraft: str, on_log: Callable[[str], None],
     manifest = Manifest.load(cfg.source)
     entry = manifest.resolve(minecraft)
     version_json = manifest.version_json(entry)
-    plan = build_plan(version_json, cfg.root(), with_assets=False,
-                      source=cfg.source)
+    plan = build_plan(version_json, cfg.root(), with_assets=False, source=cfg.source)
     result = execute(plan, jobs=cfg.jobs, on_phase=on_phase, on_note=on_log)
     if result.errors:
         raise PackError(result.errors[0])
 
 
-def install(path: Path, cfg: Config, name: Optional[str] = None,
-            on_log: Optional[Callable[[str], None]] = None,
-            on_phase=None, cancel=None) -> str:
+def install(
+    path: Path,
+    cfg: Config,
+    name: Optional[str] = None,
+    on_log: Optional[Callable[[str], None]] = None,
+    on_phase=None,
+    cancel=None,
+) -> str:
     note = on_log or (lambda _message: None)
     info = inspect(path)
     if info.needs_curseforge_key and not curseforge.api_key(cfg):
-        raise PackError("CurseForge 整合包需要先配置 CurseForge API key"
-                        "（设置 → CurseForge，或 mcl config set curseforge_api_key）")
+        raise PackError(
+            "CurseForge 整合包需要先配置 CurseForge API key"
+            "（设置 → CurseForge，或 mcl config set curseforge_api_key）"
+        )
     if not info.minecraft:
         raise PackError("整合包没有写 Minecraft 版本")
     if info.loader != "vanilla" and not info.loader_version:
@@ -198,6 +235,7 @@ def install(path: Path, cfg: Config, name: Optional[str] = None,
     java = None
     if info.loader in ("forge", "neoforge"):
         from .versions import resolve
+
         resolved = resolve(root, info.minecraft)
         java = ensure_java(cfg, resolved.java_major, on_phase=on_phase, note=note)
 
@@ -205,8 +243,12 @@ def install(path: Path, cfg: Config, name: Optional[str] = None,
     if info.loader != "vanilla":
         note(f"安装 {info.loader} {info.loader_version} …")
         loader_id = loaders.install(
-            info.loader, info.minecraft, root, loader_version=info.loader_version,
-            source=cfg.source, java=java.path if java else None,
+            info.loader,
+            info.minecraft,
+            root,
+            loader_version=info.loader_version,
+            source=cfg.source,
+            java=java.path if java else None,
             on_log=note,
         )
 
@@ -220,7 +262,8 @@ def install(path: Path, cfg: Config, name: Optional[str] = None,
         "name": info.name or instance,
     }
     (instance_dir / f"{instance}.json").write_text(
-        json.dumps(profile, ensure_ascii=False, indent=2), encoding="utf-8")
+        json.dumps(profile, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
 
     tasks: list[DownloadTask] = []
     if info.format == "modrinth":
@@ -230,20 +273,30 @@ def install(path: Path, cfg: Config, name: Optional[str] = None,
                 continue
             destination = instance_dir / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
-            urls = sources.modrinth_candidates(pack_file.urls[0], cfg.source) \
-                if "modrinth" in pack_file.urls[0] else [pack_file.urls[0]]
+            urls = (
+                sources.modrinth_candidates(pack_file.urls[0], cfg.source)
+                if "modrinth" in pack_file.urls[0]
+                else [pack_file.urls[0]]
+            )
             alternates = tuple(urls[1:] + pack_file.urls[1:])
-            tasks.append(DownloadTask(url=urls[0], dest=destination,
-                                      sha1=pack_file.sha1, size=pack_file.size,
-                                      alternates=alternates))
+            tasks.append(
+                DownloadTask(
+                    url=urls[0],
+                    dest=destination,
+                    sha1=pack_file.sha1,
+                    size=pack_file.size,
+                    alternates=alternates,
+                )
+            )
     else:
         key = curseforge.require_key(cfg)
         for pack_file in info.files:
             if not pack_file.required:
                 continue
             try:
-                cf_file = curseforge.file(pack_file.project_id, pack_file.file_id,
-                                          key=key, config=cfg)
+                cf_file = curseforge.file(
+                    pack_file.project_id, pack_file.file_id, key=key, config=cfg
+                )
                 url = curseforge.file_download_url(cf_file, key, cfg)
             except curseforge.CurseForgeError as exc:
                 note(f"跳过 {pack_file.project_id}/{pack_file.file_id}：{exc}")
@@ -253,8 +306,7 @@ def install(path: Path, cfg: Config, name: Optional[str] = None,
                 continue
             destination = instance_dir / "mods" / curseforge.primary_file_name(cf_file)
             destination.parent.mkdir(parents=True, exist_ok=True)
-            tasks.append(DownloadTask(url=url, dest=destination,
-                                      size=cf_file.get("fileLength")))
+            tasks.append(DownloadTask(url=url, dest=destination, size=cf_file.get("fileLength")))
 
     note(f"下载 {len(tasks)} 个模组文件 …")
     total_bytes = sum(task.size or 0 for task in tasks)
@@ -264,8 +316,10 @@ def install(path: Path, cfg: Config, name: Optional[str] = None,
         raise PackError(result.errors[0])
 
     with zipfile.ZipFile(info.path) as archive:
-        for prefix, names in (("overrides/", info.overrides),
-                              ("client-overrides/", info.client_overrides)):
+        for prefix, names in (
+            ("overrides/", info.overrides),
+            ("client-overrides/", info.client_overrides),
+        ):
             for relative_text in names:
                 relative = _safe_relative(relative_text)
                 if relative is None:
@@ -313,8 +367,13 @@ def _export_slug(text: str) -> str:
     return cleaned or "modpack"
 
 
-def export(cfg: Config, version_id: str, dest: Optional[Path] = None,
-           name: Optional[str] = None, include_saves: bool = False) -> dict:
+def export(
+    cfg: Config,
+    version_id: str,
+    dest: Optional[Path] = None,
+    name: Optional[str] = None,
+    include_saves: bool = False,
+) -> dict:
     """把一个已装版本导出成 Modrinth 格式的 .mrpack。
 
     模组文件直接放进 overrides/（不联网去匹配 Modrinth 上的版本），所以导出包是自包含的：
@@ -344,8 +403,12 @@ def export(cfg: Config, version_id: str, dest: Optional[Path] = None,
 
     dependencies: dict[str, str] = {"minecraft": str(game)}
     if loader != "vanilla" and loader_version:
-        key = {"fabric": "fabric-loader", "quilt": "quilt-loader",
-               "forge": "forge", "neoforge": "neoforge"}[loader]
+        key = {
+            "fabric": "fabric-loader",
+            "quilt": "quilt-loader",
+            "forge": "forge",
+            "neoforge": "neoforge",
+        }[loader]
         dependencies[key] = loader_version
 
     pack_name = (name or version_id).strip() or version_id
@@ -384,8 +447,7 @@ def export(cfg: Config, version_id: str, dest: Optional[Path] = None,
 
     try:
         with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as archive:
-            archive.writestr("modrinth.index.json",
-                             json.dumps(index, ensure_ascii=False, indent=2))
+            archive.writestr("modrinth.index.json", json.dumps(index, ensure_ascii=False, indent=2))
             for path, relative in collected:
                 archive.write(path, f"overrides/{relative}")
     except OSError as exc:

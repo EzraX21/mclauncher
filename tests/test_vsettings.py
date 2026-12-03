@@ -3,7 +3,6 @@
 import os
 import tempfile
 import unittest
-from pathlib import Path
 
 from mcl import vsettings
 
@@ -22,10 +21,16 @@ class VersionSettingsTests(unittest.TestCase):
             os.environ["XDG_CONFIG_HOME"] = self.previous
 
     def test_roundtrip(self):
-        vsettings.update("1.20.1", {
-            "memory_mb": 8192, "width": 1280, "height": 720,
-            "jvm_args": "-XX:+UseG1GC", "game_args": "--fullscreen",
-        })
+        vsettings.update(
+            "1.20.1",
+            {
+                "memory_mb": 8192,
+                "width": 1280,
+                "height": 720,
+                "jvm_args": "-XX:+UseG1GC",
+                "game_args": "--fullscreen",
+            },
+        )
         options = vsettings.get("1.20.1")
         self.assertEqual(options["memory_mb"], 8192)
         self.assertEqual(options["width"], 1280)

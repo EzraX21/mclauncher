@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from . import prompts
 from .config import Config
 from .java import component_for, find_all, install_runtime, probe
 from .progress import ProgressReporter
@@ -28,8 +27,9 @@ def run(args, ui: UI, cfg: Config) -> int:
         return ProgressReporter(label, files, total)
 
     ui.note(f"从 Mojang 下载 {component} …")
-    path = install_runtime(component, cfg.root(), jobs=cfg.jobs, on_phase=on_phase,
-                           source=cfg.source)
+    path = install_runtime(
+        component, cfg.root(), jobs=cfg.jobs, on_phase=on_phase, source=cfg.source
+    )
     runtime = probe(path)
     if runtime is None:
         ui.error(f"装好了但跑不起来：{path}")

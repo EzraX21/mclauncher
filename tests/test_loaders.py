@@ -17,10 +17,13 @@ class LoaderVersionTests(unittest.TestCase):
 
     def test_installer_urls_official_only(self):
         urls = loaders.installer_urls("forge", "1.20.1", "47.2.0", "official")
-        self.assertEqual(urls, [
-            "https://maven.minecraftforge.net/net/minecraftforge/forge/"
-            "1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
-        ])
+        self.assertEqual(
+            urls,
+            [
+                "https://maven.minecraftforge.net/net/minecraftforge/forge/"
+                "1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
+            ],
+        )
 
     def test_installer_urls_mirror_first(self):
         urls = loaders.installer_urls("forge", "1.20.1", "47.2.0", "auto")
@@ -34,8 +37,10 @@ class LoaderVersionTests(unittest.TestCase):
     def test_forge_list_from_mirror(self):
         builds = [{"version": "47.2.0"}, {"version": "47.1.0"}]
         promos = {"promos": {"1.20.1-recommended": "47.2.0"}}
-        with mock.patch.object(loaders, "fetch_json", return_value=builds), \
-                mock.patch.object(loaders, "fetch_text", return_value=json.dumps(promos)):
+        with (
+            mock.patch.object(loaders, "fetch_json", return_value=builds),
+            mock.patch.object(loaders, "fetch_text", return_value=json.dumps(promos)),
+        ):
             versions = loaders.list_versions("forge", "1.20.1", "auto", refresh=True)
         self.assertEqual([item.version for item in versions], ["47.2.0", "47.1.0"])
         self.assertTrue(versions[0].recommended)
@@ -43,14 +48,18 @@ class LoaderVersionTests(unittest.TestCase):
         self.assertTrue(all(item.stable for item in versions))
 
     def test_forge_official_xml_fallback(self):
-        xml = ("<metadata><versioning><versions>"
-               "<version>1.20.1-47.2.0</version>"
-               "<version>1.20.1-47.1.0</version>"
-               "<version>1.19.2-43.2.0</version>"
-               "</versions></versioning></metadata>")
+        xml = (
+            "<metadata><versioning><versions>"
+            "<version>1.20.1-47.2.0</version>"
+            "<version>1.20.1-47.1.0</version>"
+            "<version>1.19.2-43.2.0</version>"
+            "</versions></versioning></metadata>"
+        )
         promos = {"promos": {"1.20.1-latest": "47.2.0"}}
-        with mock.patch.object(loaders, "fetch_json", side_effect=RuntimeError("no mirror")), \
-                mock.patch.object(loaders, "fetch_text", side_effect=[xml, json.dumps(promos)]):
+        with (
+            mock.patch.object(loaders, "fetch_json", side_effect=RuntimeError("no mirror")),
+            mock.patch.object(loaders, "fetch_text", side_effect=[xml, json.dumps(promos)]),
+        ):
             versions = loaders.list_versions("forge", "1.20.1", "auto", refresh=True)
         self.assertEqual([item.version for item in versions], ["47.2.0", "47.1.0"])
         self.assertTrue(versions[0].recommended)

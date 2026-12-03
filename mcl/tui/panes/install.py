@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+
 from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
@@ -10,8 +12,6 @@ from textual.widgets import Button, Checkbox, DataTable, Input, ProgressBar, Ric
 from ...installer import build_plan, execute
 from ...manifest import Manifest
 from ...progress import human_size
-import threading
-
 from ..common import PaneTitle, UiProgress, ui_call
 
 

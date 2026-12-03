@@ -1,6 +1,5 @@
 """崩溃日志分析测试。"""
 
-import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,8 +18,10 @@ class CrashTests(unittest.TestCase):
         self.assertTrue(any("内存" in finding.title for finding in findings))
 
     def test_missing_dependency(self):
-        text = ("Missing or unsupported mandatory dependencies:\\n"
-                "\\tMod ID: 'fabric-api', Requested by: 'sodium'")
+        text = (
+            "Missing or unsupported mandatory dependencies:\\n"
+            "\\tMod ID: 'fabric-api', Requested by: 'sodium'"
+        )
         findings = crash.analyze(text)
         self.assertTrue(any("前置" in finding.title for finding in findings))
 
@@ -31,7 +32,8 @@ class CrashTests(unittest.TestCase):
             reports = version_dir / "crash-reports"
             reports.mkdir(parents=True)
             (reports / "crash-2026-01-01.txt").write_text(
-                "java.lang.OutOfMemoryError: Java heap space", encoding="utf-8")
+                "java.lang.OutOfMemoryError: Java heap space", encoding="utf-8"
+            )
             cfg = Config(game_dir=str(root), last_version="1.20.1")
             result = crash.analyze_version(cfg, "1.20.1")
         self.assertTrue(result["path"].endswith("crash-2026-01-01.txt"))

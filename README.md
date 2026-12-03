@@ -39,7 +39,7 @@
 - [命名与发版](#命名与发版)
 - [打包](#打包)
 - [项目结构](#项目结构)
-- [测试](#测试)
+- [测试与代码风格](#测试与代码风格)
 - [已知限制](#已知限制)
 - [隐私](#隐私)
 - [许可证](#许可证)
@@ -433,12 +433,12 @@ mclauncher/
 │   └── ...
 ├── gui/                  TypeScript 前端（esbuild）
 ├── docs/                 README 截图
-├── tests/                119 个测试
+├── tests/                254 个测试
 ├── packaging/            deb/rpm/Arch、Windows、macOS、AUR、发版脚本
 └── pyproject.toml
 ```
 
-## 测试
+## 测试与代码风格
 
 ```bash
 python -m unittest discover -s tests -v
@@ -455,8 +455,22 @@ python -m unittest discover -s tests -v
 cd gui && npm test        # 先构建，再在 jsdom 里渲染并断言各页面
 ```
 
-CI 会在每个 PR 上跑这些（`.github/workflows/test.yml`）：Python 3.10/3.12 + Windows、
-前端类型检查 + jsdom 冒烟测试 + Playwright 截图，截图作为 artifact 上传。
+代码风格用 ruff（配置在 `pyproject.toml`）：
+
+```bash
+ruff check .              # 静态检查
+ruff format .             # 格式化
+ruff format --check .     # CI 里跑的是这个
+```
+
+也可以装 pre-commit 钩子，提交前自动跑：
+
+```bash
+pre-commit install
+```
+
+CI 会在每个 PR 上跑这些（`.github/workflows/test.yml`）：Python 3.10/3.12 + Windows 测试、
+ruff 检查与格式校验、前端类型检查 + jsdom 冒烟测试 + Playwright 截图，截图作为 artifact 上传。
 
 ## 已知限制
 

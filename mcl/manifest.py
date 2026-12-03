@@ -33,7 +33,7 @@ def fetch_json(url: str, retries: int = 3, timeout: int = 60) -> dict:
 @dataclass(frozen=True)
 class VersionEntry:
     id: str
-    type: str          # release / snapshot / old_beta / old_alpha
+    type: str  # release / snapshot / old_beta / old_alpha
     release_time: str
     url: str
 
@@ -93,15 +93,19 @@ class Manifest:
         ]
 
     @classmethod
-    def load(cls, source: str = "official") -> "Manifest":
+    def load(cls, source: str = "official") -> Manifest:
         from .sources import manifest_candidates
 
         return cls(fetch_json_any(manifest_candidates(source)))
 
     def resolve(self, name: str) -> VersionEntry:
         """支持 'latest' / 'latest-snapshot' 和具体版本号，找不到时给出候选。"""
-        alias = {"latest": self.latest_release, "release": self.latest_release,
-                 "snapshot": self.latest_snapshot, "latest-snapshot": self.latest_snapshot}
+        alias = {
+            "latest": self.latest_release,
+            "release": self.latest_release,
+            "snapshot": self.latest_snapshot,
+            "latest-snapshot": self.latest_snapshot,
+        }
         wanted = alias.get(name.strip().lower(), name.strip())
         for entry in self.versions:
             if entry.id == wanted:

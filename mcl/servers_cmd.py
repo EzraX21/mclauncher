@@ -27,7 +27,9 @@ def run(args, ui: UI, cfg: Config) -> int:
         if action == "add":
             address = (getattr(args, "address", None) or "").strip()
             if not address:
-                ui.error("用法：mcl servers add <名字> <地址>，例如 mcl servers add Hypixel mc.hypixel.net")
+                ui.error(
+                    "用法：mcl servers add <名字> <地址>，例如 mcl servers add Hypixel mc.hypixel.net"
+                )
                 return 2
             name = (getattr(args, "name", None) or "").strip() or address
             servers.add(cfg, version_id, name, address)
@@ -53,13 +55,15 @@ def run(args, ui: UI, cfg: Config) -> int:
 
     statuses = servers.ping_servers(items) if getattr(args, "ping", False) else []
     rows = []
-    for item, status in zip(items, statuses or [None] * len(items)):
+    for item, status in zip(items, statuses or [None] * len(items), strict=False):
         if status is None:
             extra = ""
         elif status["online"]:
             extra = f"{status['latency_ms']} ms · {status['players']['online']}/{status['players']['max']} 人"
         else:
             extra = "离线"
-        rows.append((f"[{item['index']}] {item['name']}", f"{item['ip']}{'  ' + extra if extra else ''}"))
+        rows.append(
+            (f"[{item['index']}] {item['name']}", f"{item['ip']}{'  ' + extra if extra else ''}")
+        )
     ui.box("", rows)
     return 0

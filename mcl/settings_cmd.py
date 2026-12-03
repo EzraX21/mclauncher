@@ -30,10 +30,13 @@ def show(ui: UI, cfg: Config) -> None:
     ui.kv("用户名", cfg.username)
     ui.kv("版本隔离", "开" if cfg.isolate_versions else "关")
     ui.kv("并发", str(cfg.jobs))
-    ui.kv("下载源", {
-        "auto": "BMCLAPI 优先",
-        "custom": f"自定义镜像 {cfg.mirror_url or '（未填 URL）'}",
-    }.get(cfg.download_source, "仅官方（默认）"))
+    ui.kv(
+        "下载源",
+        {
+            "auto": "BMCLAPI 优先",
+            "custom": f"自定义镜像 {cfg.mirror_url or '（未填 URL）'}",
+        }.get(cfg.download_source, "仅官方（默认）"),
+    )
     ui.kv("CurseForge", "已配置" if cfg.curseforge_api_key else "未配置（模组页可选 Modrinth）")
     ui.kv("微软登录", "自定义 client id" if cfg.ms_client_id else "内置默认（可直接登录）")
     ui.kv("主题", cfg.theme)
