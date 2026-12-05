@@ -1,2 +1,9 @@
-textual>=8,<9
-questionary>=2.0,<3
+# 运行时依赖：精确锁定，版本取自同目录的 uv.lock。
+#
+# 为什么写死：`textual>=8,<9` 这种范围会让 run.sh / run.bat 在不同日子装到不同版本，
+# 用户报的 bug 复现不了。uv.lock 是 uv 用的解析结果；这份文件给不用 uv 的人
+# （直接 python -m venv + pip install -r）一条能复现的路，两边必须一致。
+#
+# 升级方式：改 pyproject.toml 的范围 → 重新 `uv lock` → 把 uv.lock 里的版本抄回这里。
+textual==8.2.8
+questionary==2.1.1
