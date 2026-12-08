@@ -394,6 +394,40 @@ class WebuiTests(unittest.TestCase):
         self.assertIn(17, [item["major"] for item in data["components"]])
         self.assertEqual(data["configured"], "")
 
+    def test_java_listing_survives_hung_candidate(self):
+        """候选里有卡住的 java 时，/api/java 也不能把客户端拖到超时。
+
+        真实环境里这很常见：慢盘、网络文件系统、被杀毒软件扫描中的 java，
+        `java -version` 会挂很久。以前 find_all 对每个候选各给 15 秒且没有整体上限，
+        候选一多就是几分钟——浏览器 10 秒先放弃，界面只看到「接口挂了」。
+        CI 上 ubuntu-24.04/py3.12 就是这么红的（TimeoutError: timed out）。
+        """
+        if os.name == "nt":
+            self.skipTest("Windows 上没法用 sleep 伪造卡住的 java")
+        slow_dir = Path(self.tmp.name) / "slowjvm"
+        (slow_dir / "bin").mkdir(parents=True)
+        slow = slow_dir / "bin" / "java"
+        slow.write_text(
+            "#!/bin/sh\nsleep 30\necho 'openjdk version \"17.0.9\" 2023-10-17' >&2\n",
+            encoding="utf-8",
+        )
+        slow.chmod(0o755)
+
+        previous = os.environ.get("JAVA_HOME")
+        os.environ["JAVA_HOME"] = str(slow_dir)
+        try:
+            started = time.monotonic()
+            data = get_json(self.url + "api/java")  # get_json 自身就是 10 秒超时
+            elapsed = time.monotonic() - started
+        finally:
+            if previous is None:
+                os.environ.pop("JAVA_HOME", None)
+            else:
+                os.environ["JAVA_HOME"] = previous
+        self.assertIn("runtimes", data)
+        # 关键断言：必须在客户端超时之前返回，而不是等到 10 秒后才报错
+        self.assertLess(elapsed, 10, f"/api/java 花了 {elapsed:.1f}s，客户端会超时")
+
     def test_java_set_and_clear(self):
         path = self.fake_java(17)
         data = post_json(self.url + "api/java/set", {"path": str(path)})

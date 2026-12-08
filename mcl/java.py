@@ -8,6 +8,7 @@ import platform
 import re
 import shutil
 import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Optional
@@ -60,7 +61,7 @@ def parse_version(text: str) -> Optional[tuple[str, int]]:
     return version, major
 
 
-def probe(path: Path, timeout: int = 15) -> Optional[JavaRuntime]:
+def probe(path: Path, timeout: float = 15) -> Optional[JavaRuntime]:
     if not path.exists():
         return None
     try:
@@ -107,7 +108,18 @@ def candidates(cfg: Config) -> list[Path]:
     return paths
 
 
-def find_all(cfg: Config, timeout: int = 15) -> list[JavaRuntime]:
+def find_all(
+    cfg: Config,
+    timeout: float = 15,
+    deadline: Optional[float] = None,
+) -> list[JavaRuntime]:
+    """探测所有候选 java。
+
+    `timeout` 是单个候选的上限，`deadline` 是整体上限（time.monotonic() 时间戳）。
+    必须同时有整体上限：候选通常有十几个，每个都卡满 timeout 的话调用方要等几分钟。
+    Web 后端 `/api/java` 就是这么被拖垮的——浏览器 10 秒先超时，服务端还在跑。
+    超过 deadline 就直接返回已经探到的部分，宁可少列一个也不能让界面转圈。
+    """
     seen: set[str] = set()
     runtimes: list[JavaRuntime] = []
     for path in candidates(cfg):
@@ -118,7 +130,13 @@ def find_all(cfg: Config, timeout: int = 15) -> list[JavaRuntime]:
         if real in seen:
             continue
         seen.add(real)
-        runtime = probe(path, timeout=timeout)
+        budget = timeout
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            budget = min(timeout, remaining)
+        runtime = probe(path, timeout=budget)
         if runtime:
             runtimes.append(runtime)
     return sorted(runtimes, key=lambda runtime: runtime.major)
