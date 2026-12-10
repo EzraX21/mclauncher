@@ -8,6 +8,7 @@ import mimetypes
 import os
 import tempfile
 import threading
+import time
 import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -161,6 +162,10 @@ def _versions() -> list[dict]:
 
 
 _ACTIVE_CFG = Config.load()
+
+# `/api/java` 的探测预算：单个候选 3 秒，整体 8 秒，留在常见客户端 10 秒超时之内。
+_JAVA_PROBE_TIMEOUT = 3
+_JAVA_PROBE_BUDGET = 8
 
 
 def _default_version() -> str:
@@ -381,11 +386,18 @@ def start_resource_install(
 
 
 def java_listing() -> dict:
-    """Java 运行时列表：探测到的 + 用户手动指定的那个。"""
+    """Java 运行时列表：探测到的 + 用户手动指定的那个。
+
+    探测要起子进程跑 `java -version`，候选有十几个。没有上限时，只要其中一个卡住
+    （慢盘、网络文件系统、被杀毒软件扫描），整个请求就会超出浏览器/客户端的超时，
+    界面只看到「接口挂了」。所以这里给整体一个预算：单次最多 3 秒，总共不超过 8 秒，
+    超时就先返回已经探到的部分。
+    """
     cfg = _ACTIVE_CFG
     configured = str(cfg.java_path or "").strip()
     runtimes = []
-    for runtime in java.find_all(cfg):
+    deadline = time.monotonic() + _JAVA_PROBE_BUDGET
+    for runtime in java.find_all(cfg, timeout=_JAVA_PROBE_TIMEOUT, deadline=deadline):
         runtimes.append(
             {
                 "display": runtime.display,
